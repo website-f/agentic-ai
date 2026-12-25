@@ -430,7 +430,7 @@ async def test_a_chat_about_prima_keeps_only_what_the_person_said(client, llm):
     o = await office(client)
     agent = await new_agent(client, o, "Aina")
 
-    async def read_by_the_memory(*tools: str) -> str:
+    async def read_by_the_memory(*tools: str, tells: str = "We use ABC now.") -> str:
         async with SessionLocal() as db:
             a = await db.get(Agent, agent["id"])
             who = await db.scalar(select(User.id))
@@ -438,7 +438,7 @@ async def test_a_chat_about_prima_keeps_only_what_the_person_said(client, llm):
             db.add(s)
             await db.flush()
             # Its own words each time: the same question is not asked of the model again.
-            asked = f"Which licences end? We use ABC now. ({s.id})"
+            asked = f"Which licences of {s.id} end this month? {tells}".strip()
             runtime._add(db, a, "user", session_id=s.id, content=asked)
             await db.flush()
             for i, name in enumerate(tools):
@@ -454,8 +454,12 @@ async def test_a_chat_about_prima_keeps_only_what_the_person_said(client, llm):
                 .order_by(AgentMessage.id.desc())
             )
         llm.say('{"facts": []}')
+        before = len(llm.requests)
         async with SessionLocal() as db:
             assert await learn.learn_from_chat(db, last) is not None
+        if len(llm.requests) == before:
+            llm.replies.pop()
+            return ""
         read = llm.requests[-1]["messages"][-1]["content"]
         assert asked in read
         return read
@@ -468,6 +472,10 @@ async def test_a_chat_about_prima_keeps_only_what_the_person_said(client, llm):
     for tools in ((), ("prima_guide", "search_library", "who_handles")):
         read = await read_by_the_memory(*tools)
         assert "We use ABC now" in read and "Six end" not in read
+    # A question alone, answered from Prima and a paper: "has 14 days left for 2026" was kept.
+    assert await read_by_the_memory("prima_read", "read_file", tells="") == ""
+    assert "Six end" in await read_by_the_memory("read_file", tells="")  # a file: its facts are
+    assert "Six end" in await read_by_the_memory("prima_read", "web_fetch", tells="")
 
 
 @pytest.mark.parametrize(

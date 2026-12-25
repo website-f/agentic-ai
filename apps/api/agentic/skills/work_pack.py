@@ -334,8 +334,9 @@ the company's own rules or benefits.
 ## Steps
 1. search_library and find_sop with the subject in Malay and in English; prima_guide when it is
    about a Prima screen. Read the passage itself, not only the search line.
-2. The rule for THIS person: their company, post, years of service, probation or confirmed. A
-   figure about themselves (days left, amount claimed) comes from prima_read.
+2. The rule for the person it is about: their company, post, years of service, probation or
+   confirmed. A figure about one person (days left, amount claimed) comes from prima_read.
+   Somebody else than the one asking: "Aina has 8 days", never "you have".
 3. Two documents disagree: the newer approved one counts; say that they differ.
 4. The policy says nothing: say so, name who decides (who_handles), and give the general law
    only as background ("the Employment Act 1955 says..."), found with web_search and linked.

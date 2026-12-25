@@ -142,8 +142,9 @@ async def person_note(db: AsyncSession, workspace_id: str, user_id: str | None) 
     )
     lines.insert(  # second, so a long list of duties never cuts it off
         1,
-        "This is the person you are answering: say 'you' (Malay: anda), never their name or "
-        "post as if they were someone else.",
+        "This is the person you are answering: say 'you' (Malay: anda) to them alone, never their "
+        "name or post as if they were someone else. Who is named in the request is another "
+        "person: 'Aina has 8 days', not 'you have'.",
     )
     body = "\n".join(lines)
     return f"<person>\n{body[:MAX_TEXT]}\n</person>"

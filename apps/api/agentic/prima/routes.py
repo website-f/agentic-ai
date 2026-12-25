@@ -125,7 +125,8 @@ def build(src: Path) -> list[dict[str, object]]:
 # What a page holds that its address does not say.
 PAGES = {
     "api/people/:id/profile": "One person's file: annual and sick leave left (part "
-    "leave.balances), leave asked for, hours, papers, courses, warnings. A name may stand for "
+    "leave.balances), the day they started (person.hiredOn), leave asked for, hours, papers, "
+    "courses, warnings. A name may stand for "
     ":id, and me for the person asking",
 }
 
@@ -200,7 +201,8 @@ _CALLED = {
     "cuti, staf cuti, leave request, permohonan cuti",
     "people profile": "leave balance, leave left, leave days left, days of leave, annual leave "
     "left, annual leave balance, days of annual leave, sick leave left, baki cuti, cuti berbaki, "
-    "cuti tinggal, staff profile, profil staf",
+    "cuti tinggal, staff profile, profil staf, mula bekerja, mula kerja, tarikh mula, start work, "
+    "started work, start working, started working, join date, date joined, hire date",
     "attendance": "kehadiran, hadir, thumbprint, cap jari, punch card, punch",
     "clock in": "punch, punch in, masuk kerja, clock in",
     "clock out": "punch out, balik kerja, clock out",
@@ -289,7 +291,9 @@ _CALLED = {
     "atasan, bos, boss, ketua jabatan, ketua unit, hod, head of department, staff under, staff are "
     "under, people under, people are under, who is under, staf di bawah, kakitangan di bawah, "
     "orang di bawah, siapa di bawah, bawahan, anak buah, subordinate, direct report, work at, "
-    "works at, work for, works for, kerja di, bekerja di",
+    "works at, work for, works for, kerja di, bekerja di, jawatan, job title, what post, which "
+    "post, what position, which position, pengurus, who manages, manager, hr director, "
+    "finance director, general manager, company manager, hr manager",
     "staff clock": "lewat, late, clocked in, not clocked in, signed in, belum masuk, belum clock "
     "in, dah clock in, sudah clock in, tak clock in, yang clock in, clock in hari ini, clock in "
     "today, belum punch",
@@ -652,8 +656,10 @@ SAYS = {
     "all types: api/renewals",
     "api/leave": "leave that was asked for; the days somebody has left: "
     "api/people/<name, or me>/profile, part leave.balances",
-    "api/org/chart": "who reports to whom, and not everybody is in it; the staff of one company, "
-    "to list or count: api/companies/<its name>/people, where person.role is office or guard",
+    "api/org/chart": "who reports to whom. Someone's own post and boss: search name=<their name>, "
+    "then title and managerId in that row; the people under someone: search managerId=<their "
+    "name>; not everybody is in it: the staff of one company, to list or count: "
+    "api/companies/<its name>/people, where person.role is office or guard",
 }
 
 # The question is about all of them: "staf ikut syarikat", "which company has the most ...".

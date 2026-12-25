@@ -315,9 +315,12 @@ async def learn_from_chat(db: AsyncSession, message_id: int) -> facts.Learned | 
     )
     # P217/P218: the person's words. The answer teaches nothing when it was read in Prima or in
     # the office's own guides, or is the model talking ("I can help you with reports" was kept).
-    said = [asked] if _in_prima(_found(tools.all())) else [asked, reply]
-    if said == [asked] and _only_asks(_said(asked)):
-        return facts.Learned()
+    used = _found(tools.all())
+    said = [asked] if _in_prima(used) else [asked, reply]
+    if _only_asks(_said(asked)):  # a paper read beside Prima: "has 14 days left for 2026" was kept
+        in_prima = any(t.startswith("prima_") for t in used) and not used & RESEARCH_TOOLS
+        if in_prima or said == [asked]:
+            return facts.Learned()
     return await facts.learn(
         db,
         agent,

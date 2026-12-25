@@ -374,7 +374,8 @@ def test_the_most_the_latest_and_the_nearest():
     assert "how many: status: in 175, off 58, left 58" in brief(staff(), fields="name")
     out = brief(staff(), search="status=off", sort="-userId", fields="userId", limit=2)
     assert out == (
-        "rows: 291 rows, 58 match 'status=off', the first 2 of 58\n#,userId\n288,u-288\n283,u-283"
+        "rows: 291 rows, 58 match 'status=off', the first 2 of 58\n"
+        'row 288: {"userId":"u-288"}\nrow 283: {"userId":"u-283"}'
     )
 
 
@@ -540,6 +541,18 @@ async def test_leave_left_stands_in_the_person_s_file(asked, monkeypatch):
         assert routes.find(q, "GET", 3)[0]["path"] == "api/people/:id/profile", q
     for q in ("How many days of leave do I have left?", "Berapa hari cuti saya yang tinggal?"):
         assert "part leave.balances" in routes.hint(q)
+    for q in ("Bila Aina mula bekerja?", "When did Aina start working here?"):  # P218
+        assert "person.hiredOn" in routes.hint(q), q
+    for q in (
+        "Apakah jawatan Aina dan di syarikat mana?",
+        "Aina jawatan apa?",
+        "What position does Aina hold?",
+        "Siapa pengurus Eagle 999?",
+        "Who is Aina's manager?",
+        "Who is the HR Director?",
+    ):
+        assert routes.hint(q).startswith("api/org/chart (who reports to whom. Someone's own "), q
+    assert routes.find("jawatan kosong", "GET")[0]["path"] == "api/vacancies"
     assert routes.find("apply annual leave")[0]["path"] == "api/leave"
     # This sign-in has no staff record; then one that has.
     out = await _read(path="api/people/me/docs")
@@ -556,7 +569,7 @@ async def test_leave_left_stands_in_the_person_s_file(asked, monkeypatch):
     monkeypatch.setattr(prima, "call", linked)
     for name in ("me", "Saya", "u-off-us_01x", "Aina"):  # also by the sign-in's own id
         out = await _read(path=f"api/people/{name}/docs")
-        assert out.startswith("Prima GET api/people/pr-2/docs (200") and "Aina is pr-2" in out
+        assert out.startswith("Prima GET api/people/pr-2/docs (200") and " is Aina: pr-2" in out
     out = await _read(path="api/people/:id/docs", query={"id": "me"})  # the id beside it
     assert out.startswith("Prima GET api/people/pr-2/docs (200")
 
@@ -585,8 +598,107 @@ def test_one_record_by_the_paths_in_it():
     both = brief(file, fields="name,leave.balances", search="annual leave balance")
     assert '"left":8' in both and both.endswith("No such field: name")
     assert '"left":8' in brief(file, search="leave.balances")
+    # "how many days has she left", with a count in it; a count of rows is still one
+    for count in ("leave.balances", "date"):
+        assert '"left":8' in brief(file, fields="leave.balances", count_by=count)
+    aina = file | {"person": {"name": "Aina"}, "courses": [{"name": "First aid"}] * 5}
+    assert brief(aina, fields="name,leave.balances.annual.left", count_by="name") == (
+        '{"person.name":"Aina","leave.balances.annual.left":8}'
+    )
+    assert "First aid,5" in brief(aina, count_by="name")
+    staff = [{"person": {"name": x}, "status": "late"} for x in ("Aina", "Ali")]
+    out = brief({"company": {"name": "Eagle"}, "staff": staff}, count_by="status",
+                fields="person.name,company.name")  # fmt: skip
+    assert "late,2" in out
     with pytest.raises(NoSuch, match="there is no field 'leave.balances.sick'"):
         brief(file, fields="leave.balances.sick")
+
+
+async def test_a_part_that_is_one_record_is_shown_whole(asked, monkeypatch):
+    """Live, 25 Dec 2026: part leave.balances with "annual leave" was "0 match" in the law's own
+    little table inside it, and the person was told that there is no balance."""
+    law = [{"underYears": n, "days": d} for n, d in ((2, 8), (5, 12), (99, 16))]
+    left = {"annual": {"entitled": 8, "left": 8}, "sick": {"entitled": 14, "left": 14}}
+    own = {**left, "note": "As the contract says. " * 9, "rule": {"value": {"annual": law}}}
+    file = {"leave": {"balances": own}, "papers": {"items": [{"name": f"P{i}"} for i in range(30)]}}
+    first = prima.call
+
+    async def profile(db, *, path, **kw):
+        if path == "api/people/pr-2/profile":
+            return prima.Answer(200, "application/json", json.dumps(file).encode())
+        return await first(db, path=path, **kw)
+
+    monkeypatch.setattr(prima, "call", profile)
+    page = {"path": "api/people/pr-2/profile", "part": "leave.balances"}
+    for ask in (
+        {"search": "annual leave"},
+        {"search": "annual leave", "fields": "leave.balances"},
+        {"fields": "leave.balances.annual"},  # said from the top
+        {"fields": "annual,remaining"},
+    ):
+        out = await _read(**page, **ask)
+        assert '"annual":{"entitled":8,"left":8}' in out and "match" not in out, ask
+    # The whole file says where its best known parts are: only the law's table was seen in it.
+    out = await _read(path=page["path"])
+    assert "leave left (part leave.balances)" in out.split("\n")[0]
+    # The rows inside it when they are what was asked for, and a part that is a list of rows.
+    out = await _read(**page, search="underYears=5")
+    assert "3 rows, 1 match" in out and '"days":12' in out
+    out = await _read(path=page["path"], part="papers", search="P99")
+    assert "30 rows, 0 match 'P99'" in out
+
+
+def test_one_record_is_read_like_a_row():
+    """P218: "when did Zuhana start" took five calls: the field names of a side list were offered
+    in place of the person's own."""
+    seen = {"items": [{"key": f"k{i}", "view": "hr", "title": f"T{i}"} for i in range(11)]}
+    me = {"name": "Aina binti Abu", "hiredOn": "", "phone": "", "alertSeen": seen}
+    file = {"person": me, "shifts": [], "accounts": [{"id": "u-1", "email": "a@b.my"}]}
+    assert brief(file, fields="name,startDate,hireDate") == (
+        '{"person.name":"Aina binti Abu","person.hiredOn":""}\nNo such field: startDate'
+    )
+    # A list of staff, with who is looking beside it: never the looker for the rows.
+    rows = [{"name": f"Orang {i}", "jobTitle": "Guard"} for i in range(3)]
+    page = {"viewer": {"name": "Dev", "role": "ceo", "team": "IT"}, "rows": rows}
+    with pytest.raises(NoSuch, match="no field 'role'. Fields here: name, jobTitle"):
+        brief(page, fields="role", search="Orang 1")
+    out = brief(page, fields="name,role")  # a wrong name beside a good one: a whole step lost
+    assert out.startswith("rows: 3 rows; no such field here: role (there are: name, jobTitle)\n")
+    assert "Orang 2" in out and "Dev" not in out and "ceo" not in out
+    out = brief(page, fields="name,jobTitle", search="name contains orang 1")
+    assert out.endswith('row 2: {"name":"Orang 1","jobTitle":"Guard"}')
+    assert "0 match 'Zaki'" in brief(page, fields="name", search="Zaki")
+    assert brief(page, fields="team") == '{"viewer.team":"IT"}'
+
+
+async def test_one_name_with_a_record_in_two_companies(asked, monkeypatch):
+    """P218, live: Anidawati has one in each of two companies, and the AI gave up at "which
+    person?". Both are read, each with its company."""
+    first = prima.call
+
+    async def twice(db, *, path, query, **kw):
+        if path == "api/find":
+            both = (("pr-1", "Magnus Force"), ("pr-2", "Eagle 999"))
+            hits = [{"kind": "person", "id": i, "title": "Ani", "detail": d} for i, d in both]
+            return prima.Answer(200, "application/json", json.dumps({"hits": hits}).encode())
+        if path in ("api/people/pr-1/profile", "api/people/pr-2/profile"):
+            left = {"leave": {"sick": 14 if "pr-1" in path else 9}}
+            return prima.Answer(200, "application/json", json.dumps(left).encode())
+        return await first(db, path=path, query=query, **kw)
+
+    monkeypatch.setattr(prima, "call", twice)
+    out = await _read(path="api/people/Ani/profile", part="leave.sick")
+    assert out.startswith("2 records of one name: say each, with its company.\n\n## Ani (Magnus")
+    assert "## Ani (Magnus Force)\nPrima GET api/people/pr-1/profile (200):\n14\n\n" in out
+    assert out.endswith("## Ani (Eagle 999)\nPrima GET api/people/pr-2/profile (200):\n9")
+    out = await _read(path="api/people/Ani/profile?year=2026")  # words Prima does not take
+    assert '{"leave":{"sick":14}}' in out and '{"leave":{"sick":9}}' in out
+    out = await _read(path="api/people/:id/profile", query={"id": "Ani"}, part="leave.sick")
+    assert "(200):\n14\n" in out and out.endswith("(200):\n9")  # the name beside the address
+    for beside in ({"query": {"person": "Ani"}}, {"search": "Ani"}, {"search": {"name": "Ani"}}):
+        for blank in (":id", "<name, or me>", "{id}"):  # half of a small model's questions
+            out = await _read(path=f"api/people/{blank}/profile", part="leave.sick", **beside)
+            assert "(200):\n14\n" in out and out.endswith("(200):\n9"), (blank, beside, out)
 
 
 async def test_the_group_office_s_own_staff_are_found_by_name(asked, monkeypatch):
@@ -612,7 +724,9 @@ async def test_the_group_office_s_own_staff_are_found_by_name(asked, monkeypatch
 
     monkeypatch.setattr(prima, "call", leader)
     out = await _read(path="api/people/Zuhana/docs")
-    assert out.startswith("Prima GET api/people/pr-2/docs (200; Zuhana binti Zul (S-1 · PW Vent")
+    assert out.startswith(
+        "Prima GET api/people/pr-2/docs (200; Zuhana is Zuhana binti Zul (S-1 · PW Vent"
+    )
     # The same first name in two places: which one is asked, never the first one taken.
     out = await _read(path="api/people/Aina/docs")
     assert "which person? Aina binti Ali (Mega Jaya) = pr-1; " in out
@@ -625,20 +739,25 @@ async def test_a_name_will_do_where_prima_wants_an_id(asked):
     right = "Prima GET api/companies/co-eagle-999/people (200"
     for name in ("Eagle 999 Sdn Bhd", "eagle-999", "Eagle%20999", "EAGLE 999 SDN. BHD."):
         out = await _read(path=f"api/companies/{name}/people")
-        assert out.startswith(f"{right}; Eagle 999 Sdn Bhd is co-eagle-999):"), out
+        assert out.startswith(f"{right}; ") and " is Eagle 999 Sdn Bhd: co-eagle-999):" in out, out
     assert (await _read(path="api/companies/co-eagle-999/people")).startswith(f"{right}):")
     # More than one: which. None: said. Really refused: Prima's own words.
     out = await _read(path="api/companies/Mega/people")
     assert out.startswith("Error:") and "which company? Mega Jaya Security Sdn Bhd = co-meg" in out
     assert "there is no company 'Zulu' here" in await _read(path="api/companies/Zulu/people")
-    assert "put the company's id or name in place of :id" in (
-        await _read(path="api/companies/:id/people")
-    )
+    for search in ("", "Aina"):  # a person's name is no company
+        assert "put the company's id or name in place of :id" in (
+            await _read(path="api/companies/:id/people", search=search)
+        )
+    out = await _read(path="api/companies/:id/people", query={"company": "Eagle 999"})
+    assert out.startswith(f"{right}; ")
     out = await _read(path="api/companies/co-megajaya/people")
     assert out == 'Error: Prima refused (403): {"message":"Not allowed: view for this company."}'
     # People by Prima's own finder.
     out = await _read(path="api/people/Aina binti Abu/docs")
-    assert out.startswith("Prima GET api/people/pr-2/docs (200; Aina binti Abu is pr-2):")
+    assert out.startswith(
+        "Prima GET api/people/pr-2/docs (200; Aina binti Abu is Aina binti Abu: pr-2):"
+    )
     assert "which person? Aina binti Ali (Mega Jaya) = pr-1; " in (
         await _read(path="api/people/Aina/docs")
     )
@@ -681,11 +800,12 @@ async def test_filters_prima_does_not_take_are_used_on_its_answer(asked):
     assert out.endswith("ALL,291") and "by status, 3 different" in out
     look = {"query": {"sortBy": "-userId", "top": 2}, "fields": "userId"}
     out = await _read(path="api/staff-clock", **look)
-    assert out.endswith("the first 2 of 291\n#,userId\n291,u-291\n290,u-290")
+    two = 'row 291: {"userId":"u-291"}\nrow 290: {"userId":"u-290"}'  # one or two: value by value
+    assert out.endswith(f"the first 2 of 291\n{two}")
     assert "start and limit must be numbers" in await _read(path="api/staff-clock", limit="few")
     # `start` is a row number, unless it is a day.
     out = await _read(path="api/staff-clock", query={"start": "290"}, fields="userId")
-    assert out.endswith("290,u-290\n291,u-291")
+    assert out.endswith('row 290: {"userId":"u-290"}\nrow 291: {"userId":"u-291"}')
     out = await _read(path="api/staff-clock", query={"start": "2026-12-28"})
     assert "there is no field 'start'" in out
     # A day in words is a date.
@@ -705,7 +825,7 @@ async def test_nobody_is_asked_to_approve_what_prima_cannot_take(asked):
     assert "Near it: " in await wrong("api/claims/new-one/please")
     day = {"date": "2026-12-20"}
     assert await wrong("api/companies/Eagle 999/attendance/lock", day) == (
-        "Error: use the id in the path: Eagle 999 Sdn Bhd is co-eagle-999 "
+        "Error: use the id in the path: Eagle 999 is Eagle 999 Sdn Bhd: co-eagle-999 "
         "(path api/companies/co-eagle-999/attendance/lock)."
     )
     assert "JSON object" in await wrong("api/claims", "twelve")
@@ -865,7 +985,24 @@ def test_where_a_name_was_found_is_said():
     rows = [{"id": "u-boss-1", "name": "Zuhana Ujian", "managerId": None}]
     rows += [{"id": f"u-{i:03}", "name": f"Orang {i}", "managerId": "u-boss-1"} for i in range(25)]
     out = brief({"people": rows}, search="Zuhana")
-    assert out.startswith("people: 26 rows; 'Zuhana' is in managerId of 25, in name of 1\n")
+    assert out.startswith("people: 26 rows; 'Zuhana' is in name of 1, in managerId of 25\n")
+    # P218: with a few rows the person's own comes first (the post of who reports to them was
+    # given for theirs), with its number in the list.
+    rows = [{**r, "post": "Admin"} for r in rows[1:5]] + [{**rows[0], "post": "Manager"}]
+    out = brief({"people": rows}, search="Zuhana", fields="name,post")
+    assert (
+        'the one of that name, row 5: {"name":"Zuhana Ujian","post":"Manager"}\n'
+        "the others only have 'Zuhana' in managerId:\n"
+        "#,name,post\n1,Orang 0,Admin\n2," in out
+    )
+    out = brief(
+        {"people": [{**r, "since": ""} for r in rows]}, search="name=Zuhana", fields="name,since"
+    )
+    assert out.endswith('row 5: {"name":"Zuhana Ujian","since":null}')  # empty is said, not hidden
+    out = brief({"people": rows}, search="managerId=Zuhana", fields="name")  # as the hint says
+    assert out.startswith("people: 5 rows, 4 match 'managerId=Zuhana'") and "Zuhana U" not in out
+    out = brief({"people": rows}, search="Zuhana", fields="name,post", sort="name")
+    assert "#,name,post\n1,Orang 0,Admin\n" in out  # the order asked for
 
 
 async def test_companies_are_read_by_name(asked, monkeypatch):

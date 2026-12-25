@@ -284,6 +284,7 @@ def _conditions(search: str, rows: Rows, cols: list[str]) -> list[Condition]:
     """What a row must have: words anywhere in it, or a field with =, !=, <, > and a value.
     "status=due,overdue" and "status=due or overdue" are rows with one of the two."""
     out: list[Condition] = []
+    search = re.sub(r"(?<=\w)\s+(?:contains|like|mengandungi)\s+(?=\S)", "=", search, flags=re.I)
     for piece in _names(re.sub(r"\s+(and|AND|dan)\s+(?=[\w.]+\s*[=<>!])", ",", search)):
         m = _CONDITION.fullmatch(piece)
         if m is not None and m[2] == ":":  # "status: late" is a field, "10:30" is not
@@ -349,15 +350,25 @@ def _keep(rows: Rows, cols: list[str], search: str) -> Rows:
     return rows
 
 
-def _where(rows: Rows, search: str, cols: list[str]) -> str:
+def _where(rows: Rows, search: str, cols: list[str]) -> tuple[str, Rows, str]:
     """Where the words searched for stand: "Zuhana" is the manager in 25 rows and one row's own
-    name. The total (26) is left out: it was taken for the people under Zuhana."""
+    name. The total (26) is left out: it was taken for the people under Zuhana. And, when they
+    stand in more than one field, the rows of that name themselves and the other fields."""
     words = [w[0] for names, _, w in _conditions(search, rows, cols) if not names]
     if len(words) != 1:
-        return ""
+        return "", [], ""
     said = _said_in(words[0])
     n = Counter(c for _, r in rows for c in cols if said(" | ".join(_texts(r.get(c))).lower()))
-    return ", ".join(f"in {c} of {k}" for c, k in n.most_common(4)) if len(n) > 1 else ""
+    if len(n) < 2:
+        return "", [], ""
+    own = next((c for c in cols if _plain(c.rsplit(".", 1)[-1]) in ("name", "title")), "")
+    some = sorted(n.most_common(4), key=lambda x: x[0] != own)
+    mine = [x for x in rows if own in n and said(_cell(x[1].get(own)).lower())]
+    return (
+        ", ".join(f"in {c} of {k}" for c, k in some),
+        mine,
+        " or ".join(c for c, _ in some if c != own),
+    )
 
 
 def _there(rows: Rows, cols: list[str], search: str) -> str:
@@ -702,19 +713,29 @@ def _count(head: str, rows: Rows, cols: list[str], by: str, add: str, room: int)
 Ways = tuple[str, str, str, str]  # search, fields, count_by, sort
 
 
+def _plainly(row: Row, cols: list[str], named: list[str]) -> str:
+    """One row with the name at each value: under a line of names, a small model read a person's
+    boss as the person. A field asked for by name is there also when it is empty."""
+    said = {c: _cell(row.get(c), NAMED) for c in named or cols}
+    return _js({c: x or None for c, x in said.items() if x or named})
+
+
 def _from_list(
-    name: str, raw: list[Row], rows: Rows, ways: Ways, start: int, limit: int, room: int
+    name: str, raw: list[Row], rows: Rows, ways: Ways, start: int, limit: int, room: int, most: bool
 ) -> tuple[str, bool]:
-    """What was asked about the rows of one list, and whether any row fits."""
+    """What was asked about the rows of one list, and whether any row fits. With `most`, also when
+    it lacks some of the fields, which is said: a wrong one beside good ones cost a whole step."""
     cols = _columns(rows)
     search, fields, count_by, sort = (_bare(x, name).strip() for x in ways)
     by, show = _own(count_by, name, cols), _own(fields, name, cols)
     head = f"{name}: {len(rows)} rows"
     some = _keep(rows, cols, search) if search else rows
+    mine: Rows = []
+    beside = ""
     if sort and not by:
         some = _in_order(some, cols, _own(sort, name, cols))
     if search:
-        where = _where(some, search, cols)
+        where, mine, beside = _where(some, search, cols)
         head += f"; {search!r} is {where}" if where else f", {len(some)} match {search!r}"
     if some and by:
         # "status=overdue" where overdue is a number: that number is what is counted
@@ -727,7 +748,12 @@ def _from_list(
         return text, True
     if by:
         _fields(_names(by)[0], cols)
-    wanted = list(dict.fromkeys(c for x in _names(show) for c in _fields(x, cols)))
+    lost = [x for x in _names(show) if not _maybe(x, cols)]
+    if lost and (not most or len(lost) == len(_names(show))):
+        _fields(lost[0], cols)
+    if lost:
+        head += f"; no such field here: {', '.join(lost)} (there are: {_some(cols, 300)})"
+    wanted = list(dict.fromkeys(c for x in _names(show) for c in _maybe(x, cols)))
     some = some[start - 1 :] if sort else [(i, r) for i, r in some if i >= start]
     if 0 < limit < len(some):
         head += f", the first {limit} of {len(some)}"
@@ -738,11 +764,45 @@ def _from_list(
         elif search:
             head += _there(rows, cols, search)
         return head, False
-    if len(some) <= 2 and not wanted:
+    if len(some) <= 2:
+        if wanted and not any(_cell(r.get(c)) for _, r in some for c in wanted):
+            raise NotKnown(_some(wanted, 200), len(some))
         each = (room - len(head)) // len(some)
-        whole = [f"row {i}: {_look(raw[i - 1], f'{name}.{i}', each)}" for i, _ in some]
-        return "\n".join([head, *whole]), True
+        for i, r in some:
+            whole = _plainly(r, cols, wanted) if wanted else _look(raw[i - 1], f"{name}.{i}", each)
+            head += f"\nrow {i}: {whole}"
+        return head, True
+    if len(mine) == 1 and mine[0] in some and not sort:
+        # In one table with the 25 under Zuhana, Zuhana was named as Zuhana's own boss.
+        head += f"\nthe one of that name, row {mine[0][0]}: {_plainly(mine[0][1], cols, wanted)}"
+        head += f"\nthe others only have {search!r} in {beside}:"
+        some = [x for x in some if x[0] != mine[0][0]]
     return _table(head, some, cols, room, wanted)[0], True
+
+
+def _record(v: Row, ways: Ways, main: list[str], at: str, room: int) -> str:
+    """One record, when no list in it has what was asked: by the paths in it
+    ('leave.balances.annual'), or read like a row ('name' is person.name, 'hireDate' is
+    person.hiredOn). Also beside a name it does not have. `main`: the fields of its biggest list."""
+    search, fields, *order = ways
+    names = _names(fields) or ([search] if "." in search else [])
+    row = {c: x for c, x in _flat(v).items() if not _is_rows(x)}
+    own: Row = {}
+    lost: list[str] = []
+    path = False
+    for x in names:
+        try:
+            own[x] = _open(v, x)
+            path = path or "." in x
+        except NoSuch:
+            found = _maybe(x, list(row)) if fields else []
+            own |= {c: row[c] for c in found}
+            lost += [] if found else [x]
+    rows = any(order) and (lost or not path)  # a count or an order is of rows, not of this
+    # A list of staff comes with the name and role of who is looking: the rows are what was meant.
+    if not own or rows or not path and (search or any(_maybe(x, main) for x in names)):
+        return ""
+    return _look(own, at, room) + (f"\nNo such field: {', '.join(lost)}" if lost else "")
 
 
 def _asked(v: Any, at: str, ways: Ways, start: int, limit: int, room: int) -> str:
@@ -754,18 +814,6 @@ def _asked(v: Any, at: str, ways: Ways, start: int, limit: int, room: int) -> st
         named = [keys.get(_plain(x)) for x in _names(fields)]
         if named and all(n is not None for n in named):
             return _look({n: v[n] for n in named}, at, room)
-    if isinstance(v, dict) and not (count_by or sort):
-        # One record, by the paths in it: 'leave.balances.annual', also beside a name it does not
-        # have or the words of the question ('name, leave.balances' + 'annual leave balance').
-        own: Row = {}
-        for x in (*_names(fields), search):
-            try:
-                own[x] = _open(v, x)
-            except NoSuch:
-                continue
-        if any("." in x for x in own):
-            lost = [x for x in _names(fields) if x not in own]
-            return _look(own, at, room) + (f"\nNo such field: {', '.join(lost)}" if lost else "")
     lists = _lists(v, at)
     flat = {n: [(i, _flat(r)) for i, r in enumerate(rows, 1)] for n, rows in lists.items()}
 
@@ -780,17 +828,38 @@ def _asked(v: Any, at: str, ways: Ways, start: int, limit: int, room: int) -> st
             return True
         return False
 
+    size = {n: len(_js(rows)) for n, rows in lists.items()}
+
+    def own() -> str:
+        main = _columns(flat[max(size, key=lambda n: size[n])]) if size else []
+        return _record(v, ways, main, at, room) if isinstance(v, dict) else ""
+
+    # "How many days has Aina left" comes with a count in it: one record, if all it names is there.
+    if (count_by or sort) and all(map(lacks, lists)) and (text := own()):
+        return text
     refused: NoSuch | None = None
     empty = ""
-    for name in sorted(lists, key=lambda n: (lacks(n), -len(_js(lists[n])))):
-        try:
-            text, found = _from_list(name, lists[name], flat[name], ways, start, limit, room)
-        except NoSuch as e:
-            refused = refused or e
-            continue
-        if found:
+    for most in (False, True):
+        for name in sorted(lists, key=lambda n: (lacks(n), -size[n])):
+            page = (name, lists[name], flat[name], ways, start, limit, room)
+            try:
+                text, found = _from_list(*page, most)
+            except NoSuch as e:
+                refused = refused or e
+                continue
+            if found:
+                return text
+            empty = empty or text
+        if fields and empty:
+            break
+        if not (most or count_by or sort) and (text := own()):
             return text
-        empty = empty or text
+        if not fields:
+            break
+    if at and isinstance(v, dict) and sum(size.values()) * 2 < len(_js(v)):
+        # The part opened is one record, and the few rows in it are not what was meant: "annual
+        # leave" in leave.balances was "0 match" in the law's own little table (live, 25 Dec 2026).
+        raise NoList("this part is one record: its own values are the answer, not its lists")
     if empty:
         return empty
     # The list meant may be the one with nothing in it: no claim yet, beside the mileage rates.

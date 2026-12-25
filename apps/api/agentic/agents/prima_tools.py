@@ -87,6 +87,10 @@ class NoRecord(ValueError):
     """The person asking has no staff record: Prima cannot tell whose leave or claim it is."""
 
 
+class Twins(Exception):
+    """One name with a staff record in more than one company: [(the address, whose it is)]."""
+
+
 async def _central(ask: Ask, name: str) -> list[dict[str, str]]:
     """Staff of Prima's central employers (PWVSB, Goodwill: half of the office), whom its search
     leaves out. HR and the leaders may open them, and find them in these lists."""
@@ -125,8 +129,10 @@ async def _called(ask: Ask, kind: str, name: str) -> dict[str, str]:
     hits = [h for h in found.get("hits") or [] if h.get("kind") == kind]
     if kind == "person":
         hits += await _central(ask, name)
-    same = {h["id"]: h["title"] for h in hits if _plain(h["title"]) == _plain(name)}
-    return same or {h["id"]: f"{h['title']} ({h['detail'].strip(' ·')})" for h in hits}
+    same = [h for h in hits if _plain(h["title"]) == _plain(name)]
+    if len({h["id"] for h in same}) == 1:
+        return {same[0]["id"]: same[0]["title"]}
+    return {h["id"]: f"{h['title']} ({h['detail'].strip(' ·')})" for h in same or hits}
 
 
 async def _ids(ask: Ask, method: str, path: str) -> tuple[str, str]:
@@ -149,9 +155,13 @@ async def _ids(ask: Ask, method: str, path: str) -> tuple[str, str]:
             continue
         if len(found) != 1:
             some = "; ".join(f"{n} = {x}" for x, n in list(found.items())[:8])
+            alike = len({_plain(n.split(" (")[0]) for n in found.values()}) == 1
+            if alike and len(found) <= 3 and method == "GET":  # who works for two companies
+                here = [("/".join([*parts[:i], x, *parts[i + 1 :]]), n) for x, n in found.items()]
+                raise Twins(here)
             return path, f"which {kind}? {some}" if some else f"there is no {kind} {name!r} here"
         parts[i], full = next(iter(found.items()))
-        said.append(f"{full} is {parts[i]}")
+        said.append(f"{name} is {full}: {parts[i]}")
     return "/".join(parts), "; ".join(said)
 
 
@@ -319,6 +329,23 @@ def _rows(asked: str, method: str = "", limit: int = 12) -> list[str]:
     return out
 
 
+def _filled(path: str, query: dict[str, Any], search: str) -> tuple[str, str]:
+    """The address with its blank filled by the name beside it, and the search that is left:
+    api/people/:id/profile with {"person": "Aina"}, or with a search for Aina."""
+    parts = path.split("/")
+    for i, x in enumerate(parts):
+        if not x or x[0] not in ":<{":
+            continue
+        whose = _WHOSE.get(x) or _WHOSE.get(parts[i - 1], "")
+        beside = [x.strip(":<>{}"), whose, f"{whose}Id"] + ["name"] * (whose == "person")
+        said = re.fullmatch(r"(?:[\w.]*name\s*=\s*)?([^=<>!|,]+)", search)
+        if key := next((k for k in beside if query.get(k)), ""):
+            parts[i] = str(query.pop(key))
+        elif whose == "person" and said:
+            parts[i], search = said[1].strip(), ""
+    return "/".join(parts), search
+
+
 async def _read(ctx: ToolContext, args: dict[str, Any]) -> str:
     q = args.get("query") or {}
     if not isinstance(q, dict):
@@ -329,8 +356,7 @@ async def _read(ctx: ToolContext, args: dict[str, Any]) -> str:
     }
     look |= {"start": args.get("start"), "limit": args.get("limit")}
     given = {**written, **{str(k): v for k, v in q.items()}}
-    # api/people/:id/profile with {"id": "Aina"} beside it
-    path = "/".join(str(given.pop(x[1:], x)) if x[:1] == ":" else x for x in path.split("/"))
+    path, look["search"] = _filled(path, given, look["search"])
     theirs, rest = _ours(path, given, look)
     try:
         look |= {"start": int(look["start"] or 1), "limit": int(look["limit"] or 0)}
@@ -358,13 +384,22 @@ async def _read(ctx: ToolContext, args: dict[str, Any]) -> str:
             return f"Error: that is not a Prima address{': ' if note else ''}{note}."
     except PrimaError as e:
         return f"Error: {e.message}"
+    except Twins as e:  # told "which person?" with the same name twice, a small model gave up
+        texts = [f"{len(e.args[0])} records of one name: say each, with its company."]
+        again = {**args, "query": given, "search": look["search"]}
+        for page, who in e.args[0]:
+            texts.append(f"## {who}\n{await _read(ctx, {**again, 'path': page})}")
+        return "\n\n".join(texts)
     if ans.status == 503:  # a page this office has switched off
         near = f"other pages: {routes.near(path, 'GET')}"
         note = "; ".join(x for x in (note, near) if x)
     if ans.status >= 400:
         return _said("GET", path, ans, _shown(ans, {}), note)
     look["search"] = ", ".join(x for x in (look["search"], rest) if x)
-    note = "; ".join(x for x in (note, routes.SAYS.get(path, "")) if x)
+    whole = not any(look[k] for k in ("part", "search", "fields", "count_by"))
+    page = str((routes.match("GET", path) or {}).get("path"))  # a person's whole file: 40 parts
+    about = routes.SAYS.get(path) or (routes.PAGES.get(page, "") if whole else "")
+    note = "; ".join(x for x in (note, about) if x)
     look["names"] = await _companies(ctx)
     try:  # a page can be a million letters: not on the event loop
         text = await asyncio.to_thread(_shown, ans, look)
