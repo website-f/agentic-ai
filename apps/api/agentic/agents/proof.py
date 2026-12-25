@@ -23,7 +23,16 @@ _DO = (
     r"refuse|cancel|assign|update|change|correct|add|close|delete|remove|confirm|request|"
     r"rekod(?:kan)?|mohon(?:kan)?|daftar(?:kan)?|masukkan|isikan|tempah(?:kan)?|jadualkan|"
     r"lulus(?:kan)?|tolak|batal(?:kan)?|kemas\s?kini(?:kan)?|tukar(?:kan)?|ubah|betulkan|tetapkan|"
-    r"tambah(?:kan)?|tutup|padam(?:kan)?|sahkan|catat(?:kan)?"
+    r"tambah(?:kan)?|tutup|padam(?:kan)?|sahkan|catat(?:kan)?|raise|declare|reserve|adu(?:kan)?|"
+    # "Report it for repair", not "report this month's sales"; "make a claim", not "make a list".
+    r"report(?=\s+(?:it|this|that|them)\s*(?:[.,!?\n]|$|\b(?:in|into|to|through|for|please|now)\b)|"
+    r"(?!\s+(?:on|how|(?:the\s+)?(?:number|total|count|status|attendance|list|figures|results?|"
+    r"summary))\b)[^.!?\n]{0,80}?\b(?:(?:in|into|to|through)\s+(?:prima|the\s+system|hr|it|admin)|"
+    r"for\s+(?:repair|maintenance))\b)|"
+    r"lapor(?:kan)?(?=\s+(?:ini|perkara|kerosakan)\b|[^.!?\n]{0,80}?\b(?:dalam|di|ke|kepada|untuk)\s+"
+    r"(?:prima|sistem|hr|it|admin|pembaikan|dibaiki)\b)|"
+    r"(?:make|put\s+in)\s+(?:an?|my|the|this)\s+(?:[\w-]+\s+){0,2}(?:request|claim|booking|"
+    r"application|reservation|complaint)|buat\s+(?:[\w-]+\s+)?(?:aduan|permohonan|tuntutan|tempahan)"
 )
 _SEND = (  # not "send me": the answer itself reaches the person
     r"(?:send|e-?mail|forward)(?!\s+(?:me|us)\b)|post|notify|inform|remind|"
@@ -58,14 +67,18 @@ def asked(text: str) -> str:
 
 _DONE = (
     r"recorded|submitted|filed|lodged|logged|registered|booked|scheduled|sent|e-?mailed|"
-    r"forwarded|posted|notified|informed|reminded|approved|rejected|refused|cancell?ed|assigned"
+    r"forwarded|posted|notified|informed|reminded|approved|rejected|refused|cancell?ed|assigned|"
+    r"reported"
 )
 # Said of a text or a list just as often: they count only next to "Prima" or "the system".
 _DONE_THERE = (
     r"entered|keyed\s+in|updated|changed|corrected|added|closed|deleted|removed|confirmed|"
     r"requested|applied|saved|created|set(?:\s+up)?"
 )
-_SIAP = r"rekod|hantar|mohon|pohon|daftar|tempah|nempah|jadual|maklum|lulus|tolak|nolak|batal|catat"
+_SIAP = (
+    r"rekod|hantar|mohon|pohon|daftar|tempah|nempah|jadual|maklum|lulus|tolak|nolak|batal|catat|"
+    r"lapor"
+)
 _SIAP_THERE = (
     r"masuk|kemas\s?kini|emas\s?kini|tukar|nukar|ubah|tetap|netap|tambah|nambah|tutup|nutup|"
     r"padam|simpan|cipta|wujud|sah"

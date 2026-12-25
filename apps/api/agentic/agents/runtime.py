@@ -2348,13 +2348,17 @@ async def _lesson_event(db: AsyncSession, task: Task, actor: str, noted: Any) ->
 
 async def _learn_denial(db: AsyncSession, agent: Agent, task: Task, a: Approval, who: str) -> None:
     """A denial with a reason is a lesson (P92: one structured lesson, kept now); when no
-    model can write one or it holds nothing for next time, a private fact as before (P17)."""
+    model can write one or it holds nothing for next time, a private fact as before (P17).
+    P217: "not now" or "stop this task" is about this request only: nothing is kept. Live, 25
+    Dec 2026, the agent read it in its memory and left the next request like it undone."""
     from ..brain import facts as brain_facts  # late: the brain imports agent modules
     from ..brain.scope import for_agent
 
+    if brain_lessons.one_case(a.answer or ""):
+        return
     tool = TOOLS.get(a.tool_name)
     label = tool.label if tool else a.tool_name
-    if a.decided_by and not brain_lessons.one_case(a.answer or ""):
+    if a.decided_by:
         noted = await brain_lessons.capture(
             db,
             agent,

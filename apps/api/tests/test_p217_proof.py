@@ -47,6 +47,12 @@ LIVE = (  # word for word what the person was told
         (f"{TITLE}\n{BRIEF}", "do"),
         ("Email Ali that the meeting moved", "send"),
         ("Draft a reply and send it to Ali", "send"),
+        ("The aircond is leaking since today. Report it for repair in Prima.", "do"),
+        ("Report the leaking aircond to IT", "do"),
+        ("Raise a purchase request for five chairs", "do"),
+        ("Make a parking claim for me", "do"),
+        ("Tolong laporkan aircond bocor ini dalam Prima", "do"),
+        ("Buat aduan lampu rosak", "do"),
         # the answer itself is what is sent
         ("Send me the sales summary", ""),
         ("hantar kepada saya ringkasan jualan", ""),
@@ -54,6 +60,11 @@ LIVE = (  # word for word what the person was told
         ("How many requests did HR approve?", ""),
         ("What leave have I recorded?", ""),
         ("Show the record of my leave", ""),
+        ("Report on the sales of November", ""),
+        ("Report the attendance of today", ""),
+        ("Report this month's overtime by department", ""),
+        ("Report the number of guards in Prima", ""),
+        ("Make a list of the claims of November", ""),
         ("Summarise the attached policy", ""),
     ],
 )
@@ -71,6 +82,9 @@ def test_what_a_request_wants_done(text, want):
         "Saya dah hantar emel kepada Ali.",
         "The email has been sent to Ali.",
         "Cuti anda telah dikemas kini dalam sistem.",
+        "Report has been informed to arrange for its repair in Prima.",
+        "The leak has been reported to the maintenance team.",
+        "Kerosakan itu telah dilaporkan.",
         LIVE,
     ],
 )
@@ -295,11 +309,16 @@ async def test_a_fact_that_only_says_where_a_record_stands_is_not_kept(client, l
         ("Not now, the boss is away today.", True),
         ("Tak jadi, terima kasih", True),
         ("Sudah dihantar oleh HR", True),
+        ("stop this task", True),
+        ("I can't answer that. Continue without it.", True),  # the skip button of the card
+        ("for now dont nees it", True),
+        ("Tak perlu dulu", True),
         # a rule, whatever else it says
         ("Not now. Always ask Umierah first.", False),
         ("Dah hantar. Lain kali tanya saya dulu", False),
         ("Use the supplier price list in Files, not the web.", False),
         ("Wrong company: this one is run by Magnus Force", False),
+        ("No need to ask me for prices under RM100", False),
         ("", False),
     ],
 )
@@ -323,7 +342,7 @@ async def test_a_no_to_one_request_teaches_nothing(client, llm, temporal):
     await runtime.apply_approval(r.approval_id)
     async with SessionLocal() as db:
         kept = (await db.scalars(select(BrainFact))).all()
-    assert [f.source_kind for f in kept] == ["person"] and len(llm.requests) == asked
+    assert kept == [] and len(llm.requests) == asked
 
 
 async def test_what_was_only_read_is_not_learned_again(client, llm, temporal):

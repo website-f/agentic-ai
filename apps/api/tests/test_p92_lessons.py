@@ -205,7 +205,7 @@ async def test_a_denial_with_a_reason_is_a_lesson_or_the_old_fact(client, llm, t
     llm.say(json.dumps({"lesson": None}))
     await client.post(
         f"/api/approvals/{r.approval_id}",
-        json={"decision": "deny", "answer": "Not now, the boss is away today."},
+        json={"decision": "deny", "answer": "The boss reads that page himself."},
         headers=csrf(client),
     )
     await runtime.apply_approval(r.approval_id)
@@ -215,7 +215,7 @@ async def test_a_denial_with_a_reason_is_a_lesson_or_the_old_fact(client, llm, t
                 BrainFact.agent_id == agent["id"], BrainFact.source_kind == "person"
             )
         )
-    assert kept is not None and "boss is away" in kept.text
+    assert kept is not None and "boss reads that page" in kept.text
     assert len(await all_lessons()) == 1
 
 

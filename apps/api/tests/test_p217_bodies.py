@@ -107,6 +107,8 @@ def test_a_record_is_put_the_way_prima_takes_it(path, body, right):
         ("api/records/licence", {"values": {"type": "Bumi", "reference": "B-1", "expires": 1}},
          ["it needs companyId", "in values: it does not take expires", "in values: type must be"]),
         ("api/act/field-checks", {"observed": [{"step": "count"}]}, ["in observed 1: it needs"]),
+        ("api/am/office/repairRequest", {"damageType": "aircond", "description": "Leaking"},
+         ["it needs photos; Prima refuses it without the file: ask the person to attach it"]),
         # a colleague's PIN and Prima's own camera: the person's own work
         ("api/arms/movements/mv-1/return", {"roundsReturned": 6}, ["witness: a PIN, only its"]),
         ("api/ammo/am-1/count", {"counted": 6}, ["so the person does this one in Prima"]),

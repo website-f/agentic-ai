@@ -20,6 +20,10 @@ from . import routes
 
 Fields = dict[str, str]
 DOCUMENT = "document"
+FILE_FIRST = (
+    "Prima refuses it without the file: ask the person to attach it (do not offer to go on "
+    "without it), then give its file id"
+)
 UUID4 = "uuid"  # a number for this one request, so it is not recorded twice: made here
 # What only the person can give, in Prima itself: never asked for by an AI.
 BY_HAND = {
@@ -266,6 +270,8 @@ def _fit(fields: Fields, body: dict[str, Any]) -> tuple[dict[str, Any], list[str
         wrong.append(f"{name}: {_by_hand(name, kinds[name])}, so the person does this one in Prima")
     if need:
         wrong.insert(0, f"it needs {', '.join(need)}")
+        if any(kinds[n].startswith(DOCUMENT) for n in need):
+            wrong.insert(1, FILE_FIRST)
     return right, wrong
 
 

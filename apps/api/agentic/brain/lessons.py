@@ -93,9 +93,12 @@ _ONE_CASE = re.compile(
     r"\b(?:(?:just|only)\s+(?:a\s+)?(?:check(?:ing)?|test(?:ing)?|trial|demo)|"
     r"not\s+(?:now|yet|today)|(?:just|only)\s+this\s+(?:once|one|time)|this\s+time\s+only|"
     r"no\s+longer\s+(?:needed|required)|not\s+needed\s+any\s?more|changed\s+my\s+mind|"
+    r"(?:stop|cancel)\s+(?:it|here|(?:this|the?)\s+(?:whole\s+)?(?:task|job|work))|for\s+now|"
+    r"no\s+need\s+(?:first|now|yet)|can['\u2019]?t\s+answer\s+that|continue\s+without\s+it|"
     r"already\s+(?:done|sent|recorded|submitted)|"
     r"(?:ujian|cuba|semak(?:an)?)\s+(?:sahaja|saja|je)|tak\s+jadi|bukan\s+sekarang|"
     r"belum\s+(?:lagi|masa(?:nya)?)|nanti\s+dulu|kali\s+ini\s+(?:sahaja|saja|je)|"
+    r"tak\s+(?:perlu|payah)\s+(?:dulu|lagi|sekarang)|hentikan\s+(?:kerja|tugas)\s+ini|"
     r"(?:sudah|dah)\s+(?:di)?(?:buat|hantar|rekod(?:kan)?|siap))\b",
     re.I,
 )
@@ -270,8 +273,8 @@ def worth_a_lesson(answer: str, question: str = "", options: list[str] | None = 
 
 
 def one_case(answer: str) -> bool:
-    """A refusal that is only about this request. Kept as a rule ("finish the task without
-    recording it", live 25 Dec 2026) it would stop the agent from doing its work next time."""
+    """A refusal that is only about this request. Remembered at all ("finish the task without
+    recording it", live 25 Dec 2026) it stops the agent from doing the next one like it."""
     a = answer or ""
     return bool(_ONE_CASE.search(a)) and not (_STANDING.search(a) or REMEMBER.search(a))
 
