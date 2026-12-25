@@ -364,6 +364,12 @@ async def _ready(
     own = bodies.OWN.get(path)
     if own and not (body.get(own) or body.get("staffNo")):
         me: Any = (await ask("api/me")).json().get("user") or {}
+        if not me.get(own):  # Prima would say "Person not found", after somebody said yes
+            raise ValueError(
+                "this sign-in has no staff record in Prima, so Prima cannot tell whose it is. "
+                f"For somebody else give {own} (a name will do); for the person themselves HR "
+                "first links their staff record to the sign-in"
+            )
         body, called = {**body, own: me.get(own)}, {own: str(me.get("name") or "")}
     if isinstance(body.get("values"), dict):
         body = {**body, "values": await _now(ask, path, body) | body["values"]}

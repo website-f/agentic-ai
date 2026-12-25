@@ -2353,7 +2353,7 @@ async def _learn_denial(db: AsyncSession, agent: Agent, task: Task, a: Approval,
 
     tool = TOOLS.get(a.tool_name)
     label = tool.label if tool else a.tool_name
-    if a.decided_by:
+    if a.decided_by and not brain_lessons.one_case(a.answer or ""):
         noted = await brain_lessons.capture(
             db,
             agent,

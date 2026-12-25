@@ -173,6 +173,12 @@ def ran(results: Iterable[tuple[str | None, str | None]]) -> set[str]:
     }
 
 
+def only_read(tool: str | None) -> bool:
+    """What this tool answers is kept where it was read (a page, a file, a mailbox, Prima, the
+    web) and is found there again. Not what a person answered."""
+    return bool(tool) and tool != "ask_human" and bool(_LOOKS.fullmatch(str(tool)))
+
+
 def missing(request: str, answer: str, did: set[str], *, again: bool = False) -> Claim | None:
     """What `answer` says was done with no action behind it, or None. `again`: the agent was
     asked once already: it may have found that somebody did it earlier, or say what is not done

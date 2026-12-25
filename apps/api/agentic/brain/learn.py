@@ -29,7 +29,10 @@ def _transcript(task: Task | None, msgs: list[AgentMessage]) -> str:
         if not m.content:
             continue
         if m.role == "tool":
-            out.append(f"TOOL {m.name}: {m.content[:TOOL_RESULT_CHARS]}")
+            # P217: one leave request filled the memory with seven lines of the handbook it had
+            # read past. What mattered of a page, a file or Prima is in the agent's own words.
+            if not proof.only_read(m.name):
+                out.append(f"TOOL {m.name}: {m.content[:TOOL_RESULT_CHARS]}")
         else:
             out.append(f"{m.role.upper()}: {m.content}")
     return "\n\n".join(out)

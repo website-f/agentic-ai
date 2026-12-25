@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import select
 
 from agentic.agents import proof, runtime
-from agentic.brain import facts, learn
+from agentic.brain import facts, learn, lessons
 from agentic.core.db import SessionLocal
 from agentic.engine import gateway, store
 from agentic.models import BrainFact, LLMCall, Task, TaskEvent
@@ -283,6 +283,76 @@ async def test_a_fact_that_only_says_where_a_record_stands_is_not_kept(client, l
         kept = (await db.scalars(select(BrainFact.text))).all()
     assert kept == ["Leave is asked for one week before the first day."]
     assert "where it stands now" in facts.EXTRACT
+
+
+# ---------------------------------------------------------------- what is learned
+
+
+@pytest.mark.parametrize(
+    ("said", "only_this"),
+    [
+        ("This is only a check: do not record it, and finish.", True),
+        ("Not now, the boss is away today.", True),
+        ("Tak jadi, terima kasih", True),
+        ("Sudah dihantar oleh HR", True),
+        # a rule, whatever else it says
+        ("Not now. Always ask Umierah first.", False),
+        ("Dah hantar. Lain kali tanya saya dulu", False),
+        ("Use the supplier price list in Files, not the web.", False),
+        ("Wrong company: this one is run by Magnus Force", False),
+        ("", False),
+    ],
+)
+def test_a_no_to_one_request_is_not_a_rule(said, only_this):
+    assert lessons.one_case(said) is only_this
+
+
+async def test_a_no_to_one_request_teaches_nothing(client, llm, temporal):
+    """Live, 25 Dec 2026: "only a check" became the lesson "finish the task without recording"."""
+    o = await office(client)
+    agent = await new_agent(client, o, "Aina")
+    task = await new_task(client, agent, "Check the price")
+    llm.call("web_fetch", url="https://good.fake/page", why="Need today's price")
+    r = await runtime.run_task_step(task["id"])
+    asked = len(llm.requests)
+    await client.post(
+        f"/api/approvals/{r.approval_id}",
+        json={"decision": "deny", "answer": "This is only a check: do not do it, and finish."},
+        headers=csrf(client),
+    )
+    await runtime.apply_approval(r.approval_id)
+    async with SessionLocal() as db:
+        kept = (await db.scalars(select(BrainFact))).all()
+    assert [f.source_kind for f in kept] == ["person"] and len(llm.requests) == asked
+
+
+async def test_what_was_only_read_is_not_learned_again(client, llm, temporal):
+    o = await office(client)
+    agent = await new_agent(client, o, "Aina")
+    task = await new_task(client, agent, "Leave rules", "What are the rules for leave?")
+    said = {
+        "search_library": "SOP: JKKP 8 must be completed by 31 January.",
+        "prima_read": "Leave balance: 12 days",
+        "ask_human": "Answer from Fitri: guards ask two weeks before",
+        "notify_person": "Told Ben",
+    }
+    async with SessionLocal() as db:
+        t = await db.get(Task, task["id"])
+        a = await runtime._load(db, t.id)
+        for i, (name, text) in enumerate(said.items()):
+            runtime._add(
+                db, a[1], "tool", task_id=t.id, content=text, tool_call_id=f"c{i}", name=name
+            )
+        await db.commit()
+    llm.say("Leave is asked for a week before.")
+    r = await runtime.run_task_step(task["id"])
+    await runtime.finish(task["id"], "done", r.message)
+    llm.say('{"facts": []}')
+    async with SessionLocal() as db:
+        await learn.learn_from_task(db, task["id"])
+    read = llm.requests[-1]["messages"][-1]["content"]
+    assert "two weeks before" in read and "Told Ben" in read and "a week before" in read
+    assert "JKKP 8" not in read and "12 days" not in read
 
 
 # ---------------------------------------------------------------- the model that answers

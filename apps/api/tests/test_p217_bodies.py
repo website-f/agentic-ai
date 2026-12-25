@@ -256,6 +256,23 @@ async def test_a_name_will_do_for_an_id_and_two_of_them_are_asked_about(sent):
     assert "there is no person 'Zulu'" in wrong
 
 
+async def test_a_sign_in_without_a_staff_record_is_told_before_anyone_is_asked(sent, monkeypatch):
+    """Live, 25 Dec 2026: 40 of 251 accounts. A person said yes, then Prima "Person not found"."""
+    call = prima.call
+
+    async def nobody(db, *, path, **kw):
+        if path == "api/me":
+            me = {"user": {"name": "Fitri", "personId": None}, "companies": []}
+            return prima.Answer(200, "application/json", json.dumps(me).encode())
+        return await call(db, path=path, **kw)
+
+    monkeypatch.setattr(prima, "call", nobody)
+    wrong, _ = await check("api/leave", LEAVE)
+    assert "nobody was asked yet" in wrong and "no staff record in Prima" in wrong
+    wrong, args = await check("api/leave", {**LEAVE, "personId": "Aina binti Abu"})
+    assert wrong == "" and args["body"]["personId"] == "pr-0002" and sent == []
+
+
 async def test_what_cannot_be_sent_goes_back_with_what_the_action_takes(sent):
     wrong, _ = await check("api/leave", {"leaveType": "annual"})
     assert wrong.startswith("Error: nothing was sent and nobody was asked yet: it needs kind, from")

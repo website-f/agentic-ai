@@ -88,6 +88,22 @@ RULE = re.compile(
     r"gunakan|guna|pastikan|kena|betul)\b",
     re.I,
 )
+# A no to this one request ("not now", "only a test", "tak jadi"), with no word of a rule.
+_ONE_CASE = re.compile(
+    r"\b(?:(?:just|only)\s+(?:a\s+)?(?:check(?:ing)?|test(?:ing)?|trial|demo)|"
+    r"not\s+(?:now|yet|today)|(?:just|only)\s+this\s+(?:once|one|time)|this\s+time\s+only|"
+    r"no\s+longer\s+(?:needed|required)|not\s+needed\s+any\s?more|changed\s+my\s+mind|"
+    r"already\s+(?:done|sent|recorded|submitted)|"
+    r"(?:ujian|cuba|semak(?:an)?)\s+(?:sahaja|saja|je)|tak\s+jadi|bukan\s+sekarang|"
+    r"belum\s+(?:lagi|masa(?:nya)?)|nanti\s+dulu|kali\s+ini\s+(?:sahaja|saja|je)|"
+    r"(?:sudah|dah)\s+(?:di)?(?:buat|hantar|rekod(?:kan)?|siap))\b",
+    re.I,
+)
+_STANDING = re.compile(
+    r"\b(always|never|must|make sure|every ?time|each time|whenever|sentiasa|selalu|"
+    r"setiap kali|mesti|wajib|pastikan)\b",
+    re.I,
+)
 # Secrets are never stored, whatever the model writes. Mentioning "the password" is fine (a
 # lesson may be about where it goes); a value after it, an OTP, a key or a number is not.
 _SECRET = re.compile(
@@ -115,8 +131,9 @@ Rules:
   code from the conversation; describe it instead ("the PIN the person gives").
 - If an EXISTING lesson already says the same, set "same_as" to its id. If the new lesson
   updates or contradicts an existing one, set "replaces" to its id (the new one wins).
-- If the message only answers this one case (a yes, a choice, a date, a figure for this job)
-  and teaches nothing for next time, return {"lesson": null}."""
+- If the message only answers this one case (a yes, a choice, a date, a figure for this job,
+  "not now", "only a test", "already done") and teaches nothing for next time, return
+  {"lesson": null}."""
 
 
 @dataclass
@@ -250,6 +267,13 @@ def worth_a_lesson(answer: str, question: str = "", options: list[str] | None = 
     if len(a) < 20 or a.lower() in {str(o).strip().lower() for o in options or []}:
         return False
     return bool(RULE.search(a) or REMEMBER.search(a))
+
+
+def one_case(answer: str) -> bool:
+    """A refusal that is only about this request. Kept as a rule ("finish the task without
+    recording it", live 25 Dec 2026) it would stop the agent from doing its work next time."""
+    a = answer or ""
+    return bool(_ONE_CASE.search(a)) and not (_STANDING.search(a) or REMEMBER.search(a))
 
 
 # ---------------------------------------------------------------- who keeps it
