@@ -62,11 +62,12 @@ async def collect(user_id: str) -> dict[str, str]:
             raise SystemExit("this office user is not linked to Prima")
 
         async def ask(path: str) -> Any:
+            method, query, body = routes.as_sent("GET", path, "", b"")
             ans = await client.call(
-                db, workspace_id=link.workspace_id, user_id=user_id, method="GET", path=path,
-                query="", body=b"", via="agent:page shapes",
+                db, workspace_id=link.workspace_id, user_id=user_id, method=method, path=path,
+                query=query, body=body, via="agent:page shapes",
             )  # fmt: skip
-            return ans.json() if ans.status == 200 else None
+            return ans.json() if ans.status < 300 else None
 
         companies = [c["id"] for c in (await ask("api/me"))["companies"]]
         for row in routes.catalog():

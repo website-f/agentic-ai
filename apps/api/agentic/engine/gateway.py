@@ -1347,6 +1347,20 @@ async def transcribe(
     )
 
 
+async def ready(db: AsyncSession, workspace_id: str, group: str) -> bool:
+    """P217: whether a model of this group can be asked at all: its provider is on, with a key
+    that the last check (every hour) did not find refused or out of credit."""
+    g = await db.scalar(
+        select(ModelGroup).where(ModelGroup.workspace_id == workspace_id, ModelGroup.name == group)
+    )
+    for m in g.members if g is not None else []:
+        p = await db.get(AIProvider, m["provider_id"])
+        if p is not None and p.enabled and store.provider_key(p):
+            if (p.last_test_result or {}).get("error_class") not in ("auth_rejected", "no_credit"):
+                return True
+    return False
+
+
 def picture_type(data: bytes) -> tuple[str, str]:
     """(mime, extension) from the bytes themselves; empty when it is not a picture."""
     if data[:8] == b"\x89PNG\r\n\x1a\n":

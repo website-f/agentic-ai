@@ -20,7 +20,7 @@ from agentic.channels import bot, whatsapp
 from agentic.core.db import SessionLocal
 from agentic.engine import client as engine_client
 from agentic.engine import gateway
-from agentic.models import Agent, Channel, DocFile, LLMCall, Workspace
+from agentic.models import Agent, AIProvider, Channel, DocFile, LLMCall, Workspace
 
 from .conftest import csrf, setup_owner
 from .test_agents import ScriptedLLM, llm, new_agent, new_task, office, temporal  # noqa: F401
@@ -544,6 +544,30 @@ async def test_generate_image_waits_for_approval_then_saves_a_file(client, net, 
     assert (await runtime.run_task_step(task["id"])).state == "done"
     tool_msg = net.llm.requests[-1]["messages"][-1]
     assert tool_msg["role"] == "tool" and f"[{f.id}]" in tool_msg["content"]
+
+
+async def test_nobody_is_asked_for_a_picture_that_cannot_be_made(client, net, temporal):
+    o = await office(client)
+    paid = await _provider(client, "Paid", "good.fake", "paid")
+    await _group(client, "image", [(paid, "gpt-image-1")])
+    agent = await new_agent(client, o, "Mira", "Research")
+    task = await new_task(client, agent, "Make the sale poster")
+    await client.post(f"/api/tasks/{task['id']}/start", json={}, headers=csrf(client))
+    ws = await _workspace_id()
+    async with SessionLocal() as db:
+        assert await gateway.ready(db, ws, "image")
+        p = await db.get(AIProvider, paid["id"])
+        p.last_test_result = {"ok": False, "error_class": "auth_rejected"}  # the hourly check
+        await db.commit()
+        assert not await gateway.ready(db, ws, "image")
+        assert not await gateway.ready(db, ws, "no such group")
+    net.llm.call("generate_image", prompt="A poster for the sale")
+    assert (await runtime.run_task_step(task["id"])).state != "needs_approval"
+    assert (await client.get("/api/approvals")).json() == [] and net.media.images == []
+    net.llm.say("No picture can be made now: an admin has to check the key.")
+    await runtime.run_task_step(task["id"])
+    told = [m for q in net.llm.requests for m in q["messages"] if m["role"] == "tool"]
+    assert any("no picture can be made now, so nobody was asked" in m["content"] for m in told)
 
 
 async def test_generate_image_needs_a_model_and_asks_by_default(client, net, temporal):

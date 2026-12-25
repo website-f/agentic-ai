@@ -895,11 +895,12 @@ async def _resolve_calls(
             )
             await db.commit()
             continue
-        if decision.effect == "ask" and name == "prima_record":
-            from .prima_tools import wrong_record  # late: it imports the tools
+        if decision.effect == "ask" and name in ("prima_record", "generate_image"):
+            from . import media_tools, prima_tools  # late: they import the tools
 
-            if wrong := await wrong_record(ctx, args):
-                # P217: nobody is asked to approve what Prima cannot take.
+            check = prima_tools.wrong_record if name == "prima_record" else media_tools.no_model
+            if wrong := await check(ctx, args):
+                # P217: nobody is asked to approve what cannot be done.
                 _add(
                     db,
                     agent,

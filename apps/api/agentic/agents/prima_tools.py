@@ -228,6 +228,7 @@ async def _asker(ctx: ToolContext) -> Ask | str:
     async def ask(
         path: str, query: str = "", method: str = "GET", body: bytes = b""
     ) -> client.Answer:
+        method, query, body = routes.as_sent(method, path, query, body)
         return await client.call(
             ctx.db,
             workspace_id=ctx.workspace.id,
@@ -252,18 +253,32 @@ def _said(method: str, path: str, ans: client.Answer, text: str, note: str = "")
     return f"{head}\n{text}{_threat_note(text)}"
 
 
+_NOTHING = ("unknown", "Record<string, unknown>")
+
+
 async def _find(ctx: ToolContext, args: dict[str, Any]) -> str:
     rows = routes.find(str(args.get("query") or ""), str(args.get("method") or ""))
     if not rows:
         return "No Prima action matches. Try other words (leave, claim, attendance, pay...)."
     asked = str(args.get("query") or "")
-    for i, r in enumerate(rows[:5]):  # which of them has what is asked, and what it is called
-        path = str(r["path"])
-        if r["method"] == "GET" and (has := routes.holds(path, asked)):
-            rows[i] = {**r, "holds": has}
+    near = [*rows[:5], *[r for r in rows if r["method"] == "POST"][:3]]  # what they give or take
+    out = []
+    for r in rows:  # which of them has what is asked, and what it is called
+        path, steps = str(r["path"]), list(r.get("steps") or [])  # type: ignore[call-overload]
+        # The path says its own places (:id), and "Record<string, unknown>" says nothing.
+        row = {k: v for k, v in r.items() if k not in ("steps", "params") and v not in _NOTHING}
+        if steps:  # the address as it is called: api/am/office/repairRequest
+            row["path"] = path = bodies.at(path, steps[0])
+        if r not in near:
+            pass
+        elif r["method"] == "GET" and (has := routes.holds(path, asked)):
+            row["holds"] = has
         elif r["method"] == "POST" and (takes := bodies.asks(path, asked)):
-            rows[i] = {k: v for k, v in r.items() if k != "body"} | {"takes": takes}
-    return json.dumps(rows, ensure_ascii=False, indent=1)
+            row = {k: v for k, v in row.items() if k != "body"} | {"takes": takes}
+            if more := bodies.beside(str(r["path"]), steps):
+                row["other_steps"] = more
+        out.append(json.dumps(row, ensure_ascii=False))
+    return "[" + ",\n".join(out) + "]"
 
 
 async def _read(ctx: ToolContext, args: dict[str, Any]) -> str:

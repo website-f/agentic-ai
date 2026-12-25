@@ -68,9 +68,8 @@ def taken(path: str) -> tuple[str, Fields | None]:
 
 
 def _line(fields: Fields) -> str:
-    return (
-        "; ".join(f"{name}: {kind}" for name, kind in fields.items() if kind != UUID4) or "nothing"
-    )
+    asked = {n: kind for n, kind in fields.items() if kind != UUID4 and n != routes.NOT_HERE}
+    return "; ".join(f"{name}: {kind}" for name, kind in asked.items()) or "nothing"
 
 
 def _by_hand(name: str, kind: str) -> str:
@@ -80,10 +79,36 @@ def _by_hand(name: str, kind: str) -> str:
     return BY_HAND["pin"] if name == "pin" or re.search(r"\bpin: ", kind) else ""
 
 
+def at(action: str, step: str) -> str:
+    """The address of one step: api/am/office/:op and repairRequest, api/am/office/repairRequest."""
+    parts, said = action.split("/"), step.split("/")
+    for i, word in zip(_places(action)[-len(said) :], said, strict=True):
+        parts[i] = word
+    return "/".join(parts)
+
+
+def _places(action: str) -> list[int]:
+    """Which parts of an address a step can be: ":pack" of api/finance/:companyId/:pack/:itemId."""
+    parts = enumerate(action.split("/"))
+    return [i for i, p in parts if p.startswith(":") and not p.lower().endswith("id")]
+
+
+def beside(action: str, steps: list[str], room: int = 240) -> str:
+    """The other steps of an address, by name: those that fit the question first."""
+    if not steps:
+        return ""
+    rest = [s for s in _bodies().get(action, {}) if s and s not in steps]
+    rest.sort(key=lambda s: not routes.apart(s) & routes.apart(steps[0]))  # its next steps
+    text = ", ".join([*steps[1:], *rest])
+    return text if len(text) <= room else text[:room].rsplit(",", 1)[0] + ", …"
+
+
 def asks(action: str, query: str = "", room: int = 900) -> str:
     """What an action takes, in one line: "kind: ANNUAL|SICK; from: date; illness?: text". Of one
     with steps, the steps the question names come first and the rest by name only."""
     steps = _bodies().get(action, {})
+    if not steps and (fields := taken(action)[1]) is not None:  # the address of one step
+        steps = {"": fields}
     if set(steps) <= {""}:
         also = [
             f"{values} also needs {', '.join(more).replace('|', ' or ')}"
@@ -99,13 +124,12 @@ def asks(action: str, query: str = "", room: int = 900) -> str:
         full = f"{'|'.join(names)} ({line})"
         said.append(full if sum(map(len, said)) + len(full) <= room else "|".join(names))
     text = "; ".join(said)
-    # which part of the address the step is: ":pack" of api/finance/:companyId/:pack/:itemId
-    words = [p for p in action.split("/") if p.startswith(":") and not p.lower().endswith("id")]
-    at = "/".join(words[-1 - max(step.count("/") for step in steps) :]) or "the last part"
+    words = [action.split("/")[i] for i in _places(action)]
+    where = "/".join(words[-1 - max(step.count("/") for step in steps) :]) or "the last part"
     text = text if len(text) <= 2 * room else text[: 2 * room] + "…"
     if action == f"{RECORDS}/:kind":
         text = f"{text}. With an id only the values that change; a form's choices: GET its /form"
-    return f"{at} is one of: {text}"
+    return f"{where} is one of: {text}"
 
 
 def _same(name: str) -> str:

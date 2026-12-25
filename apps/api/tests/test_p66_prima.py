@@ -212,6 +212,95 @@ def test_what_people_say_finds_the_action():
     assert len(screens) > 200 and len(lost) <= len(screens) * 0.03, lost
 
 
+def test_the_steps_behind_an_address_are_found():
+    """P217, live 25 Dec 2026: a leaking air conditioner went to the form for faults in Prima
+    itself. The right one, repairRequest, is one of 1,272 steps behind 112 addresses, and only the
+    addresses were searched: of 60 everyday requests 17 had the right action in the first five."""
+    asked = {
+        "report air conditioner leaking in the office": "am/office/:op repairRequest",
+        "aircond pejabat rosak": "am/office/:op repairRequest",
+        "paip bocor di pejabat": "am/office/:op repairRequest",
+        "dispose old office furniture": "am/office/:op dispRequest",
+        "record a traffic summons for a car": "fleet/records/:op summons",
+        "report a lost office key": "keys/item/:id/:action lost",
+        "return an office key": "keys/item/:id/:action return",
+        "pekerja asing lari": "fw-gaps/:op raiseAbscond",
+        "request maintenance at the workers hostel": "fw-hostel/:action requestMaint",
+        "shortlist an applicant": "applicants/:id/:status shortlisted",
+        "reject an applicant": "applicants/:id/:status rejected",
+        "submit a quotation for approval": "quotations/:id/:action submit",
+        "tamatkan kontrak pelanggan": "contracts/:id/step/:action terminate",
+        "start a stock count": "inventory/:op countStart",
+        "bank reconciliation": "finance/:companyId/controls/:area/:action bankrec/run",
+        "fail kwsp gaji pengawal": "guard-pay/:id/files/:kind epf",
+        "record a fire extinguisher check": "arms/policy/:op extinguisher",
+        "add a new vehicle": "records/:kind vehicle",
+        "register a new firearm": "records/:kind firearm",
+        # no step, but what a field lets a person choose
+        "apply maternity leave": "leave ",
+        "dental claim": "claims ",
+        "report a broken laptop": "me/it-devices/report ",
+        "tempah kereta syarikat untuk esok": "fleet/requests ",
+    }
+    lost = []
+    for said, want in asked.items():
+        path, _, step = want.partition(" ")
+        rows = [r for r in routes.find(said)[:5] if r["path"] == f"api/{path}"]
+        if not any(r["method"] == "POST" and (not step or step in r["steps"]) for r in rows):
+            lost.append((said, [(r["path"], r.get("steps")) for r in routes.find(said)[:5]]))
+    assert not lost, lost
+    # A question is not a request: no step that records something, but the page to read.
+    for said, page in {
+        "what repairs are waiting in the office": "api/am/office/board",
+        "which KDN renewals are late": "api/renewals/kdn/board",
+        "berapa pekerja asing lari": "api/fw-gaps/board",
+    }.items():
+        assert page in [r["path"] for r in routes.find(said, "GET")[:3]], said
+        assert not any(r.get("steps") for r in routes.find(said)), said
+
+
+PRIMA_CORE = Path(__file__).resolve().parents[2] / "prima" / "packages" / "core" / "src"
+# Which class of Prima answers each board.
+BOARD_CODE = {
+    "api/am/office/board": "office-am-service", "api/am-rental/board": "am-rental",
+    "api/arms/policy/board": "arms-policy-service", "api/fw-gaps/board": "fw-gaps",
+    "api/group-month/board": "group-month-service", "api/integrity/board": "integrity",
+    "api/inventory/board": "inventory-control", "api/registers/board": "duty-registers",
+    "api/renewals/kdn/board": "kdn-renewal", "api/supplies/board": "site-supplies",
+    "api/toolbox/board": "toolbox-service",
+}  # fmt: skip
+
+
+def _methods(text: str) -> dict[str, str]:
+    """The methods of a class of Prima (Prettier: two spaces in front, "  }" at the end)."""
+    found = re.finditer(r"^  (?:private )?(?:async )?(\w+)\(.*?^  }$", text, re.M | re.S)
+    return {m.group(1): m.group(0) for m in found}
+
+
+@pytest.mark.skipif(not PRIMA_CORE.is_dir(), reason="apps/prima not in this checkout")
+def test_the_boards_only_read():
+    """The AI opens these without a person's yes although Prima takes them with a POST, so nothing
+    they run may write: looked for in the method and in all it calls in its own class."""
+    assert set(BOARD_CODE) == set(routes.BOARDS)
+    writes = re.compile(r"(?:store|tx)\.(?!(?:get|list|hasTable)\()\w+")
+    # What they ask of Prima's main service: who may see what, and the holidays.
+    asks = {"itHolidays", "authorityGrants", "fwRoleFor", "visibleCompanyIdsOf", "ssPurRole"}
+    for page, name in BOARD_CODE.items():
+        methods = _methods((PRIMA_CORE / f"{name}.ts").read_text(encoding="utf-8"))
+        seen: set[str] = set()
+        todo = ["board"]
+        assert "board" in methods, name
+        while todo:
+            one = todo.pop()
+            if one in seen or one not in methods:
+                continue
+            seen.add(one)
+            assert not (w := writes.findall(methods[one])), (page, one, w)
+            assert set(re.findall(r"this\.svc\.(\w+)\(", methods[one])) <= asks, (page, one)
+            todo += re.findall(r"this\.(\w+)\(", methods[one])
+        assert len(seen) > 2, (page, seen)
+
+
 PRIMA_WEB = Path(__file__).resolve().parents[2] / "prima" / "apps" / "web" / "src"
 
 

@@ -303,6 +303,33 @@ async def test_the_finder_says_what_an_action_takes(sent):
     assert "kind: ANNUAL|SICK|" in row["takes"] and "body" not in row
 
 
+async def test_the_finder_gives_the_address_of_the_step(sent):
+    out = await TOOLS["prima_find"].handler(CTX, {"query": "aircond leaking in the office"})
+    row = json.loads(out)[0]
+    assert row["path"] == "api/am/office/repairRequest" and row["method"] == "POST"
+    assert "aircond" in row["takes"] and "photos: document[]" in row["takes"]
+    assert "repairConfirm" in row["other_steps"] and "steps" not in row and len(out) < 9_000
+    assert "onBehalf" not in out  # a board member's answer is not given here
+
+
+def test_the_address_of_every_step_leads_back_to_it():
+    steps = [(a, s, f) for a, ways in bodies._bodies().items() for s, f in ways.items() if s]
+    assert len(steps) > 1_200
+    lost = [s for a, s, f in steps if bodies.taken(bodies.at(a, s))[1] is None]
+    assert not lost, lost
+
+
+async def test_a_board_is_a_page_to_read(sent):
+    """Prima reads eleven whole pages with a POST. They only read, so nobody is asked."""
+    out = await TOOLS["prima_read"].handler(
+        CTX, {"path": "api/registers/board", "query": {"companyId": "co-eagle-999"}}
+    )
+    assert out.startswith("Prima GET api/registers/board (200")
+    assert sent == [
+        {"path": "api/registers/board", "query": "", "body": {"companyId": "co-eagle-999"}}
+    ]
+
+
 async def test_a_record_that_changes_keeps_its_other_values(sent):
     """Prima saves a record form as a whole and empties what is left out: with only the new expiry
     date its title and number were gone."""

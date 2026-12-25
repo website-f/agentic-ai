@@ -65,6 +65,17 @@ async def _generate_image(ctx: ToolContext, args: dict[str, Any]) -> str:
     )
 
 
+async def no_model(ctx: ToolContext, args: dict[str, Any]) -> str:
+    """Why no picture can be made now, said before a person is asked to approve one."""
+    if await gateway.ready(ctx.db, ctx.workspace.id, media.IMAGE):
+        return ""
+    return (
+        "Error: no picture can be made now, so nobody was asked: the office's picture model is "
+        "refused or not set up (an admin checks its key in AI Engine). A poster, banner or card "
+        "can still be made with design_poster. For anything else, tell the person this."
+    )
+
+
 MEDIA_TOOLS: list[Tool] = [
     Tool(
         "generate_image",

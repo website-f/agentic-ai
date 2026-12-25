@@ -21,10 +21,16 @@ MIN_CHAT_CHARS = 25
 TOOL_RESULT_CHARS = 600
 
 
+# What the office itself put into a message: known already (brain/recall.py, brain/lessons.py).
+_OURS = re.compile(r"<(memory|lessons)\b.*?</\1>", re.DOTALL)
+
+
 def _transcript(task: Task | None, msgs: list[AgentMessage]) -> str:
     out = []
     if task is not None:
         out.append(f"TASK: {task.title}\n{task.brief}".strip())
+        if msgs and msgs[0].role == "user" and "recall_run" in (msgs[0].meta or {}):
+            msgs = msgs[1:]  # P217: the task again, with the guides and pages the office gave it
     for m in msgs:
         if not m.content:
             continue
@@ -33,8 +39,8 @@ def _transcript(task: Task | None, msgs: list[AgentMessage]) -> str:
             # read past. What mattered of a page, a file or Prima is in the agent's own words.
             if not proof.only_read(m.name):
                 out.append(f"TOOL {m.name}: {m.content[:TOOL_RESULT_CHARS]}")
-        else:
-            out.append(f"{m.role.upper()}: {m.content}")
+        elif said := _OURS.sub("", m.content).strip():
+            out.append(f"{m.role.upper()}: {said}")
     return "\n\n".join(out)
 
 

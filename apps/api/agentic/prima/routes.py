@@ -9,8 +9,10 @@ routes.json next to this file; tests/test_p66_prima.py fails when the two drift 
 import json
 import re
 import sys
+from collections import Counter
 from functools import cache
 from pathlib import Path
+from urllib.parse import parse_qsl
 
 _CONTROLLER = re.compile(r"@Controller\('([^']*)'\)")
 _ROUTE = re.compile(r"@(Get|Post)\(\s*(?:'([^']*)')?\s*\)")
@@ -120,9 +122,56 @@ def build(src: Path) -> list[dict[str, object]]:
     return rows
 
 
+# Whole pages that Prima's own screens read with a POST (P217). They only read (a test looks at
+# their code), so for the AI they are pages like any other; before, it could not open them without
+# a person's yes. The next step that starts something stands behind the same address.
+BOARDS = {
+    "api/am/office/board": "Office repairs, things to buy or to dispose of, inventory checks, "
+    "visits, rent: what is open, late and at which step",
+    "api/am-rental/board": "Rental homes: enquiries, applications, agreements, rent, arrears, "
+    "repairs",
+    "api/arms/policy/board": "Arms rules: vaults, jackets, licences, dealer orders, inspections",
+    "api/fw-gaps/board": "Foreign workers: quota, medical, levy, exits, absconded",
+    "api/group-month/board": "Monthly group meeting: which reports are sent, the minutes",
+    "api/integrity/board": "Integrity checks: headcount, bank changes, overpaid, price reviews",
+    "api/inventory/board": "Stock control: stock count, week close, disposal, buffer, urgent",
+    "api/registers/board": "Duty registers: which are due, late, checked this month",
+    "api/renewals/kdn/board": "KDN renewals: papers, stage, days left",
+    "api/supplies/board": "Site supplies: requests, uniforms, stock levels, what is to be issued",
+    "api/toolbox/board": "Toolbox meetings and site talks: which are done, minutes, late",
+}
+
+
+# A board member's answer: Prima takes it only on its own page and drops it here.
+NOT_HERE = "onBehalf?"
+# About one kind only: every other licence that expires is in api/renewals.
+_ONLY = {"api/renewals/kdn/board": "kdn"}
+
+
 @cache
 def catalog() -> tuple[dict[str, object], ...]:
-    return tuple(json.loads((Path(__file__).with_name("routes.json")).read_text(encoding="utf-8")))
+    rows = json.loads((Path(__file__).with_name("routes.json")).read_text(encoding="utf-8"))
+    taken = {path: ways for path, ways in _raw().items() if any("board" in w for w in ways)}
+    for path, doc in BOARDS.items():
+        ways = next(w for p, w in taken.items() if re.sub(r":\w+$", "board", p) == path)
+        fields = next(f for steps, f in ways.items() if "board" in steps.split("|"))
+        row = {"method": "GET", "path": path, "name": "board", "doc": doc}
+        asks = [f.rstrip("?") for f in fields if f != NOT_HERE]
+        rows.append(row | ({"query": asks} if asks else {}))
+    return tuple(rows)
+
+
+@cache
+def _raw() -> dict[str, dict[str, dict[str, str]]]:
+    """bodies.json: action -> its steps ("a|b") -> what they take (see bodies.py)."""
+    return dict(json.loads(Path(__file__).with_name("bodies.json").read_text(encoding="utf-8")))
+
+
+def as_sent(method: str, path: str, query: str, body: bytes) -> tuple[str, str, bytes]:
+    """How Prima wants it: the method, what stands after the "?", the body."""
+    if method == "GET" and path in BOARDS:
+        return "POST", "", json.dumps(dict(parse_qsl(query))).encode()
+    return method, query, body
 
 
 @cache
@@ -142,7 +191,8 @@ _CALLED = {
     "attendance": "kehadiran, hadir, thumbprint, cap jari, punch card, punch",
     "clock in": "punch, punch in, masuk kerja, clock in",
     "clock out": "punch out, balik kerja, clock out",
-    "remote": "work from home, wfh, bekerja dari rumah",
+    "remote": "work from home, wfh, bekerja dari rumah, kerja dari rumah",
+    "flex": "flexible, flexi, waktu anjal, waktu kerja anjal",
     "overtime": "kerja lebih masa, lebih masa, ot",
     "time slips": "slip masa",
     "claims": "tuntutan, mileage, perbatuan, medical, perubatan, optik, resit, receipt, tol",
@@ -189,6 +239,7 @@ _CALLED = {
     "fleet": "kenderaan, vehicle, car, kereta, van, lorry, lori, minyak, fuel, petrol, diesel, "
     "saman, summons, servis",
     "fleet requests": "book vehicle, book car, tempah kereta, tempah kenderaan",
+    "fleet records": "saman, summons",
     "assets": "aset, sewa, rent, penyewa, tenant, baiki, repair, pembaikan, maintenance, "
     "penyelenggaraan, resort, dusun, property",
     "it": "laptop, komputer, computer, password, kata laluan, email, emel, printer, internet, "
@@ -238,7 +289,47 @@ _CALLED = {
     "continuity": "backup, sandaran, bencana",
     "websites": "laman web",
     "assistant": "arisha, helper, pembantu",
+    # P217: the steps behind one address, and what they let a person choose.
+    "repair": "baiki, pembaikan, rosak, broken, leaking, leak, bocor, faulty, not working, spoilt, "
+    "tak berfungsi, tidak berfungsi, pecah, terbakar",
+    "damage": "kerosakan, rosak, damaged, broken, pecah",
+    "maint": "maintenance, penyelenggaraan, repair, baiki",
+    "aircond": "air conditioner, air conditioning, air cond, aircon, penghawa dingin",
+    "lights": "lampu, light, lamp, bulb, mentol",
+    "plumbing": "paip, pipe, tap, toilet, tandas, sinki, sink",
+    "wiring": "wayar, wire, elektrik, electrical, socket, soket",
+    "door": "pintu, door lock",
+    "roof": "bumbung, siling, ceiling",
+    "furniture": "perabot, kerusi, chair, desk, meja, kabinet, cabinet",
+    "disp": "dispose, disposal, lupus, pelupusan",
+    "fw": "foreign worker, pekerja asing, nepali",
+    "abscond": "lari, larikan diri, runaway, run away",
+    "summons": "saman",
+    "accident": "kemalangan, crash",
+    "vehicle": "kenderaan, kereta, car, van, lorry, lori",
+    "lost": "hilang, kehilangan, missing",
+    "key": "kunci",
+    "terminate": "tamatkan, penamatan",
+    "suspend": "gantung, penggantungan",
+    "shortlisted": "senarai pendek",
+    "approve": "approval, lulus, luluskan, kelulusan",
+    "reject": "tolak, refuse",
+    "refuse": "tolak, reject",
+    "block": "sekat, blacklist, senarai hitam",
+    "risk": "risiko",
+    "declare": "isytihar, declaration, conflict of interest, konflik kepentingan",
+    "inventory count": "stock count, stock take, stocktake, kira stok",
+    "advert": "iklan, advertise, advertisement",
+    "bankrec": "bank reconciliation, penyesuaian bank",
+    "epf": "kwsp",
+    "speak up": "whistle, whistleblow, whistleblowing, pemberi maklumat, rasuah, bribe",
+    "takedown": "take down",
 }
+# Said first, they only say that something is to be started: "report a leaking tap", "minta baiki".
+_STARTS = frozenset("report lapor laporkan request minta".split())
+_NOT_STARTED = frozenset("for of on by from to untuk bagi tentang mengenai".split())  # "report for"
+# Something new goes into one of Prima's record forms (a vehicle, a site, a licence...).
+_NEW = frozenset("add create register tambah daftar masukkan".split())
 # Words that say nothing about which action is meant.
 _EMPTY = frozenset(
     "a all an and any are at be by can dan di do ending for from get give hari how i in ini is it "
@@ -273,10 +364,88 @@ def _things() -> frozenset[frozenset[str]]:
     return frozenset(frozenset(_one(w) for w in called.split()) for called in _CALLED)
 
 
+def _bases(word: str) -> set[str]:
+    """What a word may be a form of: rejected -> reject, closed -> close, submitted -> submit."""
+    out = {word}
+    for end, puts in _ENDS:
+        if word.endswith(end):
+            for put in puts:
+                base = word[: -len(end)] + put
+                out |= {base, base[:-1]} if base[-2:-1] == base[-1:] else {base}
+    return {b for b in out if b == word or len(b) >= 4}
+
+
+_ENDS = {
+    "ing": ("", "e"), "ed": ("", "e"), "al": ("", "e"), "ion": ("", "e"), "ation": ("ate",),
+    "ment": ("",), "ie": ("y",),
+}.items()  # fmt: skip
+
+
+@cache
+def _forms() -> dict[str, set[str]]:
+    """Every word of the catalog, under what it may be a form of."""
+    out: dict[str, set[str]] = {}
+    for word in _known():
+        for base in _bases(word):
+            out.setdefault(base, set()).add(word)
+    return out
+
+
+@cache
+def _known() -> Counter[str]:
+    """The words of the catalog, and how many of its actions and steps have each in their name."""
+    names = [head for _, head, _ in _index()]
+    names += [name for steps in _steps().values() for step, name, *_ in steps if step]
+    out = Counter(w for name in names for w in name)
+    out.update({w: 0 for _, _, doc in _index() for w in doc})
+    out.update({w: 0 for steps in _steps().values() for *_, some, _ in steps for w in some})
+    return out
+
+
+def _lead(query: str) -> tuple[str, str]:
+    """A request without its polite words, and the verb it starts with ("" when it has none)."""
+    q = _ASK_FOR.sub("apply for ", _POLITE.sub("", query.lower()).strip())
+    first, then = [*_WORD.findall(q), "", ""][:2]
+    if (
+        not then
+        or then in _NOT_STARTED
+        or not (first in _VERBS or (first in _VERBS_OR_NOT and then in _ONE_OF))
+    ):
+        return q, ""
+    if first in _DOING:  # "submit a quotation for approval": to submit, not to approve
+        q = _PURPOSE.sub("", q)
+    return q, first
+
+
+_QUESTION = re.compile(
+    r"\W*(?:how|what|which|who|whom|whose|when|where|why|is|are|does|did|has|have|berapa|apa|"
+    r"apakah|adakah|siapa|bila|mana|di mana|macam mana|bagaimana|kenapa|senarai|list|show)\b"
+)
+# "open a renewal" is a request, "open cases" is not.
+_VERBS_OR_NOT = frozenset("check count end open order plan post rate release review start".split())
+_ONE_OF = frozenset("a an the my our this that another new".split())
+_VERBS = _DOING.union(
+    _STARTS,
+    _NEW,
+    "accept block cancel clear close confirm declare dispose draft escalate lodge mark move pay "
+    "prepare propose publish raise receive refuse reject remove renew resolve resume return "
+    "revoke send settle shortlist sign suspend terminate transfer unblock update upload verify "
+    "withdraw batalkan gantung luluskan pindahkan pulangkan sahkan tamatkan tempah tolak "
+    "tutup".split(),
+)
+_POLITE = re.compile(
+    r"^(?:(?:please|pls|kindly|help me|help|can you|could you|i want to|i need to|i would like to|"
+    r"tolong|sila|boleh|saya|nak|mahu|ingin|perlu)\s+)+"
+)
+_ASK_FOR = re.compile(r"^(?:ask|asking|request|requesting) for ")
+_PURPOSE = re.compile(r"\b(?:for|to get|untuk) (?:approval|kelulusan)\b")
+
+
 def _meant(query: str) -> list[list[frozenset[str]]]:
     """Each thing the query names (once, however often), as the word sets that would answer it.
     The longest phrase first: "gaji pengawal" is guard pay, not pay and guards."""
-    words, said, out, i = _WORD.findall(query.lower()), _said(), [], 0
+    words = [w for w in _WORD.findall(query.lower()) if w not in ("a", "an", "the")]
+    said, out, i = _said(), [], 0
     ones = [_one(w) for w in words]
     while i < len(ones):
         for n in (4, 3, 2, 1):
@@ -289,8 +458,29 @@ def _meant(query: str) -> list[list[frozenset[str]]]:
             i += 1
         if ways and ways not in out:
             out.append(ways)
-    out = [ways for ways in out if len(out) == 1 or not ways[0] <= _DOING] or out
+    noun = "issue" if words[:1] and words[0] in _STARTS else ""
+    out = [w for w in out if len(out) == 1 or w[0] == {noun} or not w[0] <= _DOING] or out
+    own = {ways[-1] for ways in out}  # "office key": what is said already is not said twice
+    return [[w for w in ways[:-1] if w not in own] + ways[-1:] for ways in out]
+
+
+@cache
+def _steps() -> dict[str, list[tuple[str, frozenset[str], frozenset[str], bool]]]:
+    """What each POST action takes (bodies.json), for the finder: its steps ("" when it has none;
+    112 addresses have 1,272 of them behind one ":op") with the words of their name, the choices
+    they give (aircond, lights, MATERNITY), and whether they start something new: the others ask
+    for the id of what is there already."""
+    out: dict[str, list[tuple[str, frozenset[str], frozenset[str], bool]]] = {}
+    for action, ways in _raw().items():
+        for names, fields in ways.items():
+            some = " ".join(c for k in fields.values() for c in _CHOICES.findall(k))
+            choices = apart(some) - {"true", "false"}
+            for step in names.split("|"):
+                out.setdefault(action, []).append((step, apart(step), choices, "id" not in fields))
     return out
+
+
+_CHOICES = re.compile(r"[\w -]+(?:\|[\w -]+)+")
 
 
 @cache
@@ -299,7 +489,11 @@ def _index() -> tuple[tuple[dict[str, object], frozenset[str], frozenset[str]], 
         # The ":companyId" of an address is a place to fill in, not what the action is about.
         return apart(re.sub(r":\w+", "", " ".join(str(row.get(k, "")) for k in keys)))
 
-    return tuple((r, words(r, "path", "name"), words(r, "doc")) for r in catalog())
+    def choices(row: dict[str, object]) -> frozenset[str]:
+        steps = _steps().get(str(row["path"]), []) if row["method"] == "POST" else []
+        return frozenset(w for step, _, some, _ in steps if not step for w in some)
+
+    return tuple((r, words(r, "path", "name"), words(r, "doc") | choices(r)) for r in catalog())
 
 
 def apart(text: str) -> frozenset[str]:
@@ -308,33 +502,86 @@ def apart(text: str) -> frozenset[str]:
     return frozenset(_one(w) for w in _WORD.findall(raw.lower()))
 
 
+def _others(ways: list[frozenset[str]]) -> list[frozenset[str]]:
+    """The other forms of these single words that the catalog has: reject -> rejected."""
+    ones = {w for way in ways if len(way) == 1 for w in way}
+    also = {f for w in ones for b in _bases(w) for f in _forms().get(b, ())}
+    return [frozenset([f]) for f in sorted(also - ones)]
+
+
 def _fits(way: frozenset[str], head: frozenset[str], doc: frozenset[str]) -> float:
     if way <= head:
         return 4.0 + 0.3 * (len(way) - 1)  # guard pay before anything with only pay
     if way <= head | doc:
         return 1.5
-    return 0.5 if any(w in h for w in way for h in head) else 0.0
+    # a part of a word ("clock" in "clockfiles"), not the "air" of "repair"
+    return 0.5 if any(len(w) > 3 and w in h for w in way for h in head) else 0.0
 
 
 def find(query: str, method: str = "", limit: int = 12) -> list[dict[str, object]]:
-    """The catalog rows that best match what `query` asks for."""
-    meant = _meant(query)
-    doing = bool(_DOING & set(_WORD.findall(query.lower())))
+    """The catalog rows that best match what `query` asks for. When it is a step behind an address
+    that does it, the row names it: "steps", the best first."""
+    query, lead = _lead(query)
+    meant, start = _meant(query), lead if lead in _STARTS else ""
+    doing = bool(lead or (_DOING | _NEW) & set(_WORD.findall(query)))
     # In a whole question the things it names lead; its other words ("nearest", "type") count half.
     named = [len(ways) > 1 or ways[0] in _things() for ways in meant]
     loud = [1.0 if n or not any(named) else 0.5 for n in named]
+    asked = []
+    for w, ways in zip(loud, meant, strict=True):
+        one = next(iter(ways[-1])) if len(ways[-1]) == 1 else ""  # the word as it was said
+        if start and one == _one(start) and len(meant) > 1:
+            w = 0.25
+        elif one in _NEW:
+            w, ways = 0.5, [*ways, frozenset(["record"])]
+        if len(ways) == 1 and 0 < _known().get(one, 0) <= 3:  # "extinguisher", next to "check"
+            w *= 1.4
+        own = sorted(ways, key=lambda x: sum(x in other for other in meant))  # only its own first
+        asked.append((w, [(x, 1.0) for x in own] + [(x, 0.9) for x in _others(ways)]))
+    # A request starts with its verb: "return an office key", "submit my claim".
+    ways = [frozenset([_one(lead)]), *_said().get((_one(lead),), [])] if lead else []
+    ways = [] if lead in _STARTS | _NEW else [*ways, *_others(ways)]
+    verb = {w for way in ways if len(way) == 1 for w in way}
+    said = {w for _, ways in asked for way, _ in ways for w in way} | verb
+
+    def score(head: frozenset[str], doc: frozenset[str]) -> float:
+        # What the action is (its path and name) counts most, its description less, a part-word
+        # least. staffPay reads as "staff pay"; another form of the word a little less. One word
+        # of an address does not answer two words of the question ("saman kereta" are the summons
+        # of the fleet).
+        total, used = 0.0, set()
+        for w, ways in asked:
+            best, by = 0.0, None
+            for way, much in ways:
+                if (fits := much * _fits(way, head, doc) / (2 if way in used else 1)) > best:
+                    best, by = fits, way
+            used.add(by)
+            total += w * best
+        return total
+
+    asks = not doing and bool(_QUESTION.match(query))  # nothing is to be recorded
     scored = []
     for row, head, doc in _index():
         if method and row["method"] != method.upper():
             continue
-        # What the action is (its path and name) counts most, its description less, a part-word
-        # least. staffPay reads as "staff pay".
-        score = sum(
-            w * max(_fits(way, head, doc) for way in ways)
-            for w, ways in zip(loud, meant, strict=True)
-        )
-        if score or not meant:
-            scored.append((score + 0.4 * ((row["method"] == "POST") == doing), row))
+        if _ONLY.get(str(row["path"]), "") not in query:
+            continue
+        best = score(head, doc)
+        if row["method"] == "POST" and not asks:
+            plain, best = best, best + bool(verb & head)
+            steps = []
+            for step, name, some, new in _steps().get(str(row["path"]), ()):
+                fits = score(head | name, doc | some)
+                whole = bool(name) and name <= said  # "summons": all of its name was said
+                if step and (fits > plain or whole or verb & name):
+                    fits += bool(verb & (head | name)) + 0.3 * whole - 0.1 * len(name - said)
+                    fits += 0.3 * (new and bool(start))  # not the next step of one there is
+                    steps.append((fits, new, step))
+            steps = sorted((x for x in steps if x[0] > best), key=lambda x: (-x[0], -x[1], x[2]))
+            if steps:
+                best, row = steps[0][0], {**row, "steps": [x[2] for x in steps[:4]]}
+        if best or not meant:
+            scored.append((best + 0.4 * ((row["method"] == "POST") == doing), row))
     # Equal scores: the most direct action (the fewest parts, then the shortest path) first.
     scored.sort(
         key=lambda x: (-x[0], str(x[1]["path"]).count("/"), len(str(x[1]["path"])), str(x[1]))

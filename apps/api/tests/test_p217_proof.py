@@ -12,7 +12,7 @@ from agentic.agents import proof, runtime
 from agentic.brain import facts, learn, lessons
 from agentic.core.db import SessionLocal
 from agentic.engine import gateway, store
-from agentic.models import BrainFact, LLMCall, Task, TaskEvent
+from agentic.models import AgentMessage, BrainFact, LLMCall, Task, TaskEvent
 
 from .conftest import csrf
 from .test_agents import (  # noqa: F401
@@ -353,6 +353,33 @@ async def test_what_was_only_read_is_not_learned_again(client, llm, temporal):
     read = llm.requests[-1]["messages"][-1]["content"]
     assert "two weeks before" in read and "Told Ben" in read and "a week before" in read
     assert "JKKP 8" not in read and "12 days" not in read
+
+
+def test_what_the_office_knew_already_is_not_learned_again():
+    known = (
+        '<memory note="x">\nLeave is 8 to 12 days a year.\n</memory>\n\n'
+        '<lessons note="y">\nLessons people taught you:\n- Short answers.\n</lessons>'
+    )
+    msgs = [
+        AgentMessage(
+            role="user",
+            content=f"Task: Leave rules\n\nPrima's guide: Leave\n\n{known}",
+            meta={"recall_run": 1},
+        ),
+        AgentMessage(role="assistant", content="Leave is asked for a week before."),
+        AgentMessage(
+            role="user",
+            content=f"Guards ask two weeks before.\n\n{known}",
+            meta={"recall_run": 2},
+        ),
+        AgentMessage(role="user", content=known, meta={"recall_run": 3}),
+    ]
+    task = Task(title="Leave rules", brief="What are the rules for leave?")
+    assert learn._transcript(task, msgs).split("\n\n") == [
+        "TASK: Leave rules\nWhat are the rules for leave?",
+        "ASSISTANT: Leave is asked for a week before.",
+        "USER: Guards ask two weeks before.",
+    ]
 
 
 # ---------------------------------------------------------------- the model that answers

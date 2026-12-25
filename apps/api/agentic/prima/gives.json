@@ -239,5 +239,16 @@
  "api/websites-powerbi": "generatedAt; lists: sites, domains, reviews, checks, issues",
  "api/work/rebalance": "asOf, teamLoadAverage, rules.lookAheadDays, rules.overloadFactor, rules.overloadMin, rules.overdueBusy, rules.stuckHours, rules.riskFactor, rules.riskMaxHours, rules.minFinished, rules.sampleMax, rules.lookBackDays, rules.minHoursLeft, rules.extendHours, standards, coverage.people; lists: people, advice",
  "api/work/summary": "talk: userId, name, title, reasons; departments: name, people, due, onTimePct, returned, overdue, oneOnOnePct, noPlaybook, belowStandard, unknown; lists: branches",
- "api/work/team": "staff: id, name, title; lists: people, help"
+ "api/work/team": "staff: id, name, title; lists: people, help",
+ "api/am/office/board": "docs: code, title; steps: bm, en; lists: canApprove, records, mine, alerts",
+ "api/am-rental/board": "papers: code, title, inForce; settings.values.incomeBands: from, to, need, upTo; lists: units, owners, unitInfo, listings, agents, applications, agreements, collections",
+ "api/arms/policy/board": "docs: code, title, inForce; lists: records, statusLog, readiness",
+ "api/fw-gaps/board": "companies: id, name, code; reasons: value, label; papers: value, label; lists: exits, absconds, quotas, caseload, team, certs, todo, workers",
+ "api/group-month/board": "rows: scope, name, status, late, red, submittedAt, verifiedBy; lists: recorders",
+ "api/integrity/board": "access: userId, name, title, last, due; staff: personId, name, staffNo, companyId; postAsks: id, kind, post, input.post, input.title, input.reason, input.companyId, reason, status, decided.at, decided.by, decided.byId, decided.note, history, userName, companyId; lists: firstPay, hiredApplicants, exits, overpays",
+ "api/inventory/board": "storeId, settings.countEveryDays, settings.majorMonths, settings.majorWindow.from, settings.majorWindow.to, settings.adjustOgmAbove, settings.disposalApproveAbove, settings.inStockReadyDays, settings.disposalDays, settings.stageTargets.order, settings.stageTargets.receiving, settings.stageTargets.preparation, settings.stageTargets.delivery, settings.picStores, settings.repeatShortCounts, settings.kpiTargets.accuracyPct; lists: counts, urgent, repeatShort, bufferStale, buffer, suggestions, disposals, charges",
+ "api/registers/board": "registers: kind, item, label, companyId, rows, submitted, toCheck, missing, keep; lists: contractsDue",
+ "api/renewals/kdn/board": "template.lines: item, label, name, form, check, since, ifApplicable, from, to, year, count; rows: licenceId, companyName, reference, expiresOn, stage, papers.ready, papers.of, missing, appointment, results, sst, counts, liveCounts, nepali.entered, nepali.total, twoB; window.sessions: no, from, to",
+ "api/supplies/board": "stageStats: stage, avgHours, slowestHours, target; lists: rows, bulks, overdue, minmax, storeFlags",
+ "api/toolbox/board": "rows: scope, name, lastMeeting, late, openLines, oldestLineOn, staleMax, tell, red, director, directorVisit, directorMissed"
 }

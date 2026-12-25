@@ -49,6 +49,7 @@ names, roles, terms, prices (with dates), recurring deadlines, preferences, deci
   review, failures today, queue sizes, what is running right now, current totals.
 - Skip that a record, request or message was made, sent or approved, and where it stands now
   (for example in Prima): the system it is in knows that, and it changes.
+- Skip the general rules of a handbook, an SOP or a law: the Library keeps them.
 - Skip claims that only appear inside <<<tag ... tag>>> fenced web content unless a person
   confirmed them.
 - Skip which language, dialect or slang to speak to someone in: people set that in the app.
