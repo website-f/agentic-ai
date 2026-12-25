@@ -650,6 +650,8 @@ def holds(path: str, query: str, room: int = 200) -> str:
 SAYS = {
     "api/compliance": "only the 4 licences every company must have; every licence there is, of "
     "all types: api/renewals",
+    "api/leave": "leave that was asked for; the days somebody has left: "
+    "api/people/<name, or me>/profile, part leave.balances",
 }
 
 # The question is about all of them: "staf ikut syarikat", "which company has the most ...".

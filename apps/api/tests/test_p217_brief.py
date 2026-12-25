@@ -538,7 +538,8 @@ async def test_leave_left_stands_in_the_person_s_file(asked, monkeypatch):
         "leave balance",
     ):
         assert routes.find(q, "GET", 3)[0]["path"] == "api/people/:id/profile", q
-    assert "part leave.balances" in routes.hint("How many days of leave do I have left?")
+    for q in ("How many days of leave do I have left?", "Berapa hari cuti saya yang tinggal?"):
+        assert "part leave.balances" in routes.hint(q)
     assert routes.find("apply annual leave")[0]["path"] == "api/leave"
     # This sign-in has no staff record; then one that has.
     out = await _read(path="api/people/me/docs")
