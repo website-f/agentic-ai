@@ -154,6 +154,10 @@ services:
       AGENTIC_WORKER_MAX_ACTIVITIES: ${AGENTIC_WORKER_MAX_ACTIVITIES:-32}
       AGENTIC_DB_POOL_SIZE: ${AGENTIC_WORKER_DB_POOL:-32}
       AGENTIC_DB_MAX_OVERFLOW: ${AGENTIC_WORKER_DB_OVERFLOW:-32}
+      # P217: memory that was used goes back. Every thread kept its own store of freed memory: a
+      # made-up test (six scans at once, twice) kept 1,066 MB before and 214 MB with these.
+      MALLOC_ARENA_MAX: "2"
+      MALLOC_MMAP_THRESHOLD_: "8388608"
     volumes:
       - "${AGENTIC_VAULT_DIR:-vault}:/data/vault"
       - "${AGENTIC_MEDIA_DIR:-media}:/data/media"

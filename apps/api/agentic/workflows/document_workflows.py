@@ -6,19 +6,20 @@ from temporalio import workflow
 from temporalio.common import RetryPolicy
 
 with workflow.unsafe.imports_passed_through():
-    from .document_activities import file_extract, workflow_run_tick
+    from .document_activities import FILES_QUEUE, file_extract, workflow_run_tick
 
 
 @workflow.defn
 class FileExtractWorkflow:
     @workflow.run
     async def run(self, file_id: str) -> str:
-        # OCR of a long scan takes minutes, and hours when many come at once (P217: files are
-        # read side by side, a page of each in turn; at 20 minutes all would have been cut off).
-        # It says it is alive every half minute, so a worker's restart is noticed soon.
+        # OCR of a long scan takes minutes, and hours when many come at once and it waits its
+        # turn (P217: at 20 minutes all would have been cut off). It says it is alive every half
+        # minute, so a worker's restart is noticed soon.
         return await workflow.execute_activity(
             file_extract,
             file_id,
+            task_queue=FILES_QUEUE,
             start_to_close_timeout=timedelta(hours=6),
             heartbeat_timeout=timedelta(minutes=3),
             retry_policy=RetryPolicy(maximum_attempts=3, initial_interval=timedelta(seconds=15)),

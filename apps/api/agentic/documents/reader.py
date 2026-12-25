@@ -113,7 +113,9 @@ def _read(img: Any, side: int = FIND_SIDE) -> tuple[list[Line], float, float]:
     engine = _get()
     if engine.text_det is not None:  # loaded by the first page, which it reads at FIND_SIDE
         engine.text_det.limit_side_len = side
-    got = engine(np.asarray(img)[:, :, ::-1], use_cls=False)
+    # One plain copy in BGR order: of a reversed view the whole page is copied again for every line
+    # of text that is cut out (a second a page).
+    got = engine(np.ascontiguousarray(np.asarray(img)[:, :, ::-1]), use_cls=False)
     if got.txts is None or got.boxes is None:
         return [], 0.0, 0.0
     boxes = np.asarray(got.boxes, dtype="float64").reshape(-1, 4, 2)

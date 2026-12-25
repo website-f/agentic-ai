@@ -6,10 +6,15 @@ from contextlib import asynccontextmanager
 
 from temporalio import activity
 
+from ..core.config import settings
 from ..core.db import SessionLocal
 from ..documents import service
 from ..models import DocFile
 from ..services import events
+
+# P217: files are read on a queue of their own (worker.py), so a pile of long scans (152 in an
+# hour on 8 Dec 2026) never takes the places of the agents' steps.
+FILES_QUEUE = f"{settings.temporal_task_queue}-files"
 
 
 @asynccontextmanager

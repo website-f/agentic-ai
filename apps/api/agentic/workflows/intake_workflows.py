@@ -12,6 +12,7 @@ from temporalio.common import RetryPolicy
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
+    from .document_activities import FILES_QUEUE
     from .intake_activities import intake_fail, intake_finish, intake_pending, intake_read
 
 PARALLEL = 3  # files read at once (OCR is CPU-heavy; the worker caps activities anyway)
@@ -47,6 +48,7 @@ class IntakeWorkflow:
                             workflow.execute_activity(
                                 intake_read,
                                 args=[batch_id, fid],
+                                task_queue=FILES_QUEUE,
                                 # P217: long scans take minutes, and hours when many people
                                 # upload at once (17 Dec 2026: 20 uploads, 9,400 pages). See
                                 # FileExtractWorkflow.

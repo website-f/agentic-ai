@@ -44,7 +44,7 @@ from .builder_activities import builder_run
 from .builder_workflows import BuildFromDocsWorkflow
 from .channel_activities import deliver_one
 from .channel_workflows import DeliverWorkflow
-from .document_activities import file_extract, workflow_run_tick
+from .document_activities import FILES_QUEUE, file_extract, workflow_run_tick
 from .document_workflows import FileExtractWorkflow, WorkflowRunWorkflow
 from .engine_activities import check_all_providers
 from .erasure_activities import erase_failed, erase_step, export_build
@@ -301,6 +301,14 @@ async def main() -> None:
         # several worker replicas may poll the same queue (docker-compose.vps.yml).
         max_concurrent_activities=settings.worker_slots,
     )
+    # P217: reading files, apart from the agents' steps. Most of these places only wait (no
+    # connection, no thread, the file not loaded): service.process_file lets a few read at once.
+    files = Worker(
+        client,
+        task_queue=FILES_QUEUE,
+        activities=[file_extract, intake_read],
+        max_concurrent_activities=64,
+    )
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
@@ -308,8 +316,8 @@ async def main() -> None:
             loop.add_signal_handler(sig, stop.set)
         except NotImplementedError:  # Windows dev shells
             pass
-    log.info("worker polling task queue %s", settings.temporal_task_queue)
-    async with worker:
+    log.info("worker polling task queues %s and %s", settings.temporal_task_queue, FILES_QUEUE)
+    async with worker, files:
         beat = asyncio.create_task(_heartbeat(stop))
         telegram = asyncio.create_task(poller.run(stop))
         await stop.wait()

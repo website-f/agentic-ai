@@ -90,6 +90,104 @@ async def test_reading_a_file_says_it_is_alive(client, monkeypatch):
     assert await env.run(intake_read, "b1", "f1") == "b1 f1" and len(beats) == 2
 
 
+async def test_big_files_take_turns_and_a_small_one_never_waits_for_them(client, monkeypatch):
+    """One page is read at a time, so 16 long scans side by side only filled the memory."""
+    import threading
+
+    from sqlalchemy import delete, update
+
+    from agentic.core.db import SessionLocal
+    from agentic.documents import service
+    from agentic.models import Branch, DocFile
+
+    from .test_agents import office
+
+    o = await office(client)
+    now, most, go, order, begun = 0, 0, threading.Event(), [], []
+    lock = threading.Lock()
+
+    def read(data, name, mime):
+        nonlocal now, most
+        if name.startswith("big"):
+            with lock:
+                now += 1
+                most = max(most, now)
+                begun.append(name)
+            go.wait(20)
+            with lock:
+                now -= 1
+        order.append(name)
+        return extract.Extracted("Surat tawaran", 1, False)
+
+    async def nothing(*a, **k):
+        return {}
+
+    monkeypatch.setattr(service, "extract", read)
+    monkeypatch.setattr(service, "understand", nothing)
+    async with SessionLocal() as db:
+        branch = await db.get(Branch, o["branch"]["id"])
+        ids = {}
+        for name in (*(f"big{n}.pdf" for n in range(6)), "small.txt"):
+            f = await service.create_file(
+                db,
+                workspace_id=branch.workspace_id,
+                name=name,
+                data=b"x",
+                created_by="user:x",
+                mime="text/plain",
+                status="reading",
+            )
+            ids[name] = f.id
+        await db.commit()
+        big = [i for n, i in ids.items() if n.startswith("big")]
+        await db.execute(update(DocFile).where(DocFile.id.in_(big)).values(size=9 * 1024 * 1024))
+        await db.commit()
+
+    async def one(file_id: str) -> str:
+        async with SessionLocal() as db:
+            return await service.process_file(db, file_id)
+
+    waiting = [asyncio.create_task(one(i)) for i in big]
+    while now < 3:  # noqa: ASYNC110 - counted in the reading threads
+        await asyncio.sleep(0.02)
+    assert await one(ids["small.txt"]) == "ready" and order == ["small.txt"]
+    # One is deleted while it waits its turn: it is simply gone, not an error.
+    late = next(i for n, i in ids.items() if n.startswith("big") and n not in begun)
+    async with SessionLocal() as db:
+        await db.execute(delete(DocFile).where(DocFile.id == late))
+        await db.commit()
+    go.set()
+    assert sorted(await asyncio.gather(*waiting)) == ["missing", *["ready"] * 5]
+    assert most == 3
+
+
+async def test_files_are_read_on_their_own_queue(monkeypatch):
+    """A pile of scans never takes the places of the agents' steps."""
+    from temporalio import workflow
+
+    from agentic.workflows import document_workflows, intake_workflows, worker
+    from agentic.workflows.document_activities import FILES_QUEUE, file_extract
+    from agentic.workflows.intake_activities import intake_read
+
+    asked: dict[str, str | None] = {}
+
+    async def execute(activity, *a, task_queue=None, **k):
+        asked[activity.__name__] = task_queue
+        return {"intake_pending": ["f1", "f2"], "intake_finish": "ready"}.get(activity.__name__)
+
+    monkeypatch.setattr(workflow, "execute_activity", execute)
+    await document_workflows.FileExtractWorkflow().run("f1")
+    assert await intake_workflows.IntakeWorkflow().run("b1") == "ready"
+    assert asked == {
+        "file_extract": FILES_QUEUE,
+        "intake_read": FILES_QUEUE,
+        "intake_pending": None,
+        "intake_finish": None,
+    }
+    # The agents' queue still knows them: what was started before this change ends there.
+    assert {file_extract, intake_read} <= set(worker.ACTIVITIES)
+
+
 async def test_a_file_is_read_again_when_only_something_else_was_away(client, monkeypatch):
     from datetime import UTC, datetime, timedelta
 

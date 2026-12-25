@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from weakref import WeakKeyDictionary
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import ColumnElement, and_, or_, select
@@ -50,6 +51,18 @@ MAX_VERSIONS = 50
 # P217: a long scan holds a thread for minutes. These are for reading files only, so what the
 # rest of the office does in threads (looking up memory, files, mail) never waits for a scan.
 _READING = ThreadPoolExecutor(16, thread_name_prefix="read-file")
+# One page is read at a time in a process (reader.py), so 16 long scans side by side only filled
+# the memory (25 Dec 2026: 1.9 of the worker's 2 GB) and were all ready at the very end. Big files,
+# nearly always scans, take turns before they are loaded; a Word file never waits behind them.
+_BIG = 3 * 1024 * 1024
+_TURNS: WeakKeyDictionary[Any, dict[bool, asyncio.Semaphore]] = WeakKeyDictionary()
+
+
+def _turn(size: int | None) -> asyncio.Semaphore:
+    turns = _TURNS.setdefault(
+        asyncio.get_running_loop(), {True: asyncio.Semaphore(3), False: asyncio.Semaphore(8)}
+    )
+    return turns[(size or 0) > _BIG]
 
 
 # ---------------------------------------------------------------- scope
@@ -848,14 +861,22 @@ async def process_file(
         hint, after = hint or sorter.hint(), sorter.apply
     from . import storage
 
+    # P148b: reading a scan (OCR) takes minutes; no transaction (and no pooled connection) stays
+    # open meanwhile, nor while it waits its turn. Nothing is unsaved here: only reads so far.
+    clean = not (db.new or db.dirty or db.deleted)
+    if clean:
+        await db.commit()
     try:
-        data = await storage.read(db, f)  # P40: wherever it lives
-        if not (db.new or db.dirty or db.deleted):
-            # P148b: reading a scan (OCR) takes minutes; no transaction (and no pooled
-            # connection) stays open meanwhile. Nothing is unsaved here: only reads so far.
-            await db.commit()
-        loop = asyncio.get_running_loop()
-        out = await loop.run_in_executor(_READING, extract, data, f.name, f.mime)
+        async with _turn(f.size):
+            if clean:
+                if await db.scalar(select(DocFile.id).where(DocFile.id == file_id)) is None:
+                    return "missing"  # deleted while it waited
+                await db.refresh(f)  # or moved to another storage
+            data = await storage.read(db, f)  # P40: wherever it lives
+            if clean:
+                await db.commit()
+            loop = asyncio.get_running_loop()
+            out = await loop.run_in_executor(_READING, extract, data, f.name, f.mime)
     except storage.StorageError as e:
         f.status, f.error = "failed", str(e)[:300]
         if after is not None:
@@ -885,6 +906,7 @@ async def process_file(
         raw = await asyncio.to_thread(scan.office_text, data)
         if raw:
             found.merge(await asyncio.to_thread(scan.scan, raw))
+    data = b""  # P217: not kept in memory while the model reads (and waits for a free one)
     if f.source in ("upload", "download"):
         scan.apply(f, found)
     else:
