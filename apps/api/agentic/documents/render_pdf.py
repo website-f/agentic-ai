@@ -13,6 +13,7 @@ from typing import Any
 
 from fpdf import FPDF, FontFace
 
+from . import columns
 from .blocks import SIGN_LINE, Block, Run, is_numeric, parse, runs
 
 _FONT_SETS = (
@@ -250,10 +251,12 @@ class _PDF(FPDF):
         cols = len(b.header)
         if not cols:
             return
-        lens = [
-            max([len(b.header[c])] + [len(r[c]) for r in b.rows if c < len(r)]) for c in range(cols)
-        ]
-        widths = [max(6, min(48, n)) for n in lens]
+
+        def measure(text: str, bold: bool) -> float:
+            self.font(9, "B" if bold else "")
+            return float(self.get_string_width(self.t("".join(r.text for r in runs(text)))))
+
+        widths = columns.widths(b.header, b.rows, self.epw, measure, 3.6)
         aligns = []
         # Totals rows (blank first cell) carry labels; judge alignment by the item rows.
         body = [r for r in b.rows if r and r[0].strip()] or b.rows

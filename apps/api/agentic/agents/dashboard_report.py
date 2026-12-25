@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from ..documents import provenance, service
+from ..documents import columns, provenance, service
 from .guard_report_pdf import (
     DARK,
     INK,
@@ -116,16 +116,14 @@ def check(spec: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _widths(cols: list[str], rows: list[list[str]]) -> list[float]:
-    """Column widths in mm that fill the page, by how long each column's longest text is."""
-    longest = []
-    for i, c in enumerate(cols):
-        vals = [len(c)] + [len(r[i]) for r in rows[:80] if i < len(r)]
-        longest.append(min(max(vals), 40))
-    weights = [max(6, n) for n in longest]
-    weights[0] = max(weights[0], 14)
-    total = sum(weights)
-    return [186 * w / total for w in weights]
+def _widths(pdf: Any, cols: list[str], rows: list[list[str]], size: float) -> list[float]:
+    """Column widths in mm that fill the page; a heading stands on one line here."""
+
+    def measure(text: str, bold: bool) -> float:
+        pdf.font(size, "B" if bold else "", INK)
+        return float(pdf.get_string_width(pdf.t(text)))
+
+    return columns.widths(cols, rows, 186, measure, 4.4, one_line_head=True)
 
 
 def _numeric(rows: list[list[str]], i: int) -> bool:
@@ -201,15 +199,16 @@ def render(spec: dict[str, Any]) -> bytes:
         if sec["rows"]:
             cols = sec["columns"]
             align = ["L"] + ["C" if _numeric(sec["rows"], i) else "L" for i in range(1, len(cols))]
+            size = 8 if len(cols) <= 8 else 7.2
             _table(
                 pdf,
                 cols,
                 sec["rows"],
-                _widths(cols, sec["rows"]),
+                _widths(pdf, cols, sec["rows"], size),
                 align=align,
                 total=sec["total"] or None,
                 warn=sec["warn"],
-                size=8 if len(cols) <= 8 else 7.2,
+                size=size,
             )
     if spec["remarks"]:
         pdf.ln(3)

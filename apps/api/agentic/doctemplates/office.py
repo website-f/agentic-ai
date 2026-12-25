@@ -97,8 +97,8 @@ def build_report(c: Ctx) -> M.Doc:
     for key, en, ms in (("prepared_for", "Prepared for", "Disediakan untuk"),
                         ("prepared_by", "Prepared by", "Disediakan oleh")):  # fmt: skip
         v = "\n".join(party(c.f.get(key))) if isinstance(c.f.get(key), dict) else c.s(key)
-        if v:
-            rows.append((c.L(en, ms), v))
+        if v:  # "the board" stands on the cover as a name
+            rows.append((c.L(en, ms), v[0].upper() + v[1:]))
     rows.append((c.L("Date", "Tarikh"), c.date("date", True)))
     if c.s("ref") or c.number:
         rows.append((c.L("Reference", "Rujukan"), c.s("ref") or c.number))

@@ -15,6 +15,7 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Mm, Pt, RGBColor
 
+from ..documents import columns
 from ..documents.blocks import runs
 from ..documents.render_docx import _field
 from . import model as M
@@ -687,9 +688,7 @@ class _Word:
         t.alignment = WD_TABLE_ALIGNMENT.CENTER
         self._style_table(t)
         cell_margins(t, 1.1, 1.8)
-        from .pdf import _auto_widths
-
-        rel = b.widths or _auto_widths(b.header, b.rows)
+        rel = b.widths or columns.widths(b.header, b.rows, self.width, columns.about(size), 4.0)
         tot = sum(rel) or 1
         widths = [self.width * w / tot for w in rel]
         for ri, row in enumerate(rows):

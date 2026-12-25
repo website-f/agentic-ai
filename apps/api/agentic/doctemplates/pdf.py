@@ -14,6 +14,7 @@ from typing import Any
 from fpdf import FPDF, FontFace
 from fpdf.enums import MethodReturnValue
 
+from ..documents import columns
 from ..documents.blocks import runs
 from ..documents.render_pdf import _fonts
 from . import model as M
@@ -653,7 +654,12 @@ class _PDF(FPDF):
         if not cols:
             return
         size = b.size or (9.0 if not self.doc.letter else 9.6)
-        widths = b.widths or _auto_widths(b.header, b.rows)
+
+        def measure(text: str, bold: bool) -> float:
+            self.f(size, "B" if bold else "")
+            return float(self.get_string_width(self.t("".join(r.text for r in runs(text)))))
+
+        widths = b.widths or columns.widths(b.header, b.rows, self.epw, measure, 4.4)
         aligns = tuple(
             {"R": "RIGHT", "C": "CENTER"}.get((b.align[i] if i < len(b.align) else "L"), "LEFT")
             for i in range(cols)
@@ -1014,16 +1020,6 @@ def _label(n: int, style: str) -> str:
                 out, k = out + s, k - v
         return f"({out})"
     return f"{n}."
-
-
-def _auto_widths(header: list[str], rows: list[list[str]]) -> list[float]:
-    cols = len(header) or len(rows[0])
-    lens = []
-    for c in range(cols):
-        cells = [header[c] if c < len(header) else ""] + [r[c] for r in rows if c < len(r)]
-        longest = max((len(x) for x in cells), default=4)
-        lens.append(max(5, min(46, longest)))
-    return [float(x) for x in lens]
 
 
 def _periods(start: date, end: date, unit: str) -> list[tuple[date, date]]:
