@@ -10,6 +10,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..agents import proof
 from ..models import Agent, AgentMessage, ChatSession, Task, Workspace
 from . import facts, store
 from .scope import for_agent
@@ -170,6 +171,7 @@ async def learn_from_task(db: AsyncSession, task_id: str) -> facts.Learned | Non
         task is None
         or task.assignee_agent_id is None
         or task.status not in ("review", "done", "failed")
+        or proof.is_not_done(task.error)  # P217: what it said it did never happened
     ):
         return None
     agent = await db.get(Agent, task.assignee_agent_id)

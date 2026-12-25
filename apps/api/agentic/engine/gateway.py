@@ -258,7 +258,8 @@ async def _chat(
     # P155: free AI only (the allowance for the other providers is used up), and the other free
     # models on the own servers to hand work to when one is busy.
     free_only = acting.free_only()
-    members = spill_order(g.name, members, _ROWS.pop(id(g), []), providers, free_only)
+    rows = _ROWS.pop(id(g), [])
+    members = spill_order(g.name, members, rows, providers, free_only)
     size = request_tokens(messages, tools)
     for i, member in enumerate(members):
         t_member = time.perf_counter()
@@ -357,6 +358,11 @@ async def _chat(
                 if size + keep < a_minute:
                     waits.append(lacks * 60 // a_minute + 1)
                 continue
+        others: frozenset[str] = frozenset() if member.get("spill") else _others(g, rows, p)
+        if ms.stand_in and others and not await _itself(p, key, model_id, others):
+            # P217: another of the server's models still answers in its name.
+            attempts.append({"member": label, "skipped": f"{ms.stand_in} answers in its place"})
+            continue
         if _free(p):
             # P155: a model on the own server already writing several answers: hand this one to
             # another model that can take it now, else wait a moment and try again.
@@ -376,7 +382,7 @@ async def _chat(
                 )
             ):
                 attempts.append({"member": label, "skipped": "too slow for a person waiting now"})
-                _measure_later(p, key, model_id)
+                _measure_later(p, key, model_id, others)
                 continue
 
         # P169: a member that said a request this size is too big for it is not asked again
@@ -467,9 +473,12 @@ async def _chat(
             await store.remember_reasoning(p.id, model_id)
         # JSON cut off by the token limit cannot be parsed; another member may finish it.
         truncated = r.call.ok and json_mode and r.finish_reason == "length" and not r.tool_calls
+        # P217: written by another of the server's models, one this group was not given.
+        stood_in = r.call.ok and r.served_model in others
         usable = (
             r.call.ok
             and not truncated
+            and not stood_in
             and (
                 bool(r.tool_calls)
                 or (bool(r.content.strip()) and (accept is None or accept(r.content)))
@@ -480,6 +489,8 @@ async def _chat(
         error_class = (
             f.error_class
             if f
+            else "other_model"
+            if stood_in
             else ("truncated" if truncated else (None if usable else "unusable_reply"))
         )
         await store.record_call(
@@ -493,7 +504,11 @@ async def _chat(
             latency_ms=r.call.latency_ms,
             ok=usable,
             error_class=error_class,
-            error_detail=None if usable else (client.error_detail(r.call) or _bad_reply(r)),
+            error_detail=None
+            if usable
+            else f"{model_id} was asked, {r.served_model} answered"
+            if stood_in
+            else (client.error_detail(r.call) or _bad_reply(r)),
             cost=cost,
             agent_id=agent_id,
             task_id=task_id,
@@ -578,6 +593,17 @@ async def _chat(
             else:
                 failed.add((p.id, model_id))
             attempts.append({"member": label, "failed": f.message, "error_class": f.error_class})
+        elif stood_in:
+            log.warning("%s: %s was asked, %s answered", p.name, model_id, r.served_model)
+            await store.note_stand_in(p.id, model_id, r.served_model)
+            failed.add((p.id, model_id))
+            attempts.append(
+                {
+                    "member": label,
+                    "failed": f"{r.served_model} answered in its place",
+                    "error_class": error_class,
+                }
+            )
         else:
             failed.add((p.id, model_id))
             attempts.append(
@@ -676,6 +702,42 @@ def _free(p: AIProvider | None) -> bool:
     return p is not None and p.tier == "local" and p.name != store.LOCAL_PROVIDER
 
 
+def _others(g: ModelGroup, rows: list[ModelGroup], p: AIProvider) -> frozenset[str]:
+    """P217: the own server's models that other groups use and this group was not given: when
+    one of them answers in the name of the model asked, that is not the answer asked for."""
+    if not _free(p):
+        return frozenset()
+    given = {m["model_id"] for m in g.members if m["provider_id"] == p.id}
+    return frozenset(
+        m["model_id"] for r in rows for m in r.members or [] if m["provider_id"] == p.id
+    ).difference(given)
+
+
+async def _itself(p: AIProvider, key: str, model_id: str, others: frozenset[str]) -> bool:
+    """P217: one word asked, to see whether the model answers in its own name again."""
+    try:
+        r = await asyncio.wait_for(
+            client.chat(
+                p.base_url,
+                key,
+                model_id,
+                [{"role": "user", "content": "Say ok."}],
+                max_tokens=1,
+                quirks=client.local_quirks(p.tier, model_id),
+            ),
+            PROBE_WAIT,
+        )
+    except TimeoutError:  # it may be starting: asked again in a while
+        await store.cool_model(p.id, model_id, store.STAND_IN_REST)
+        return False
+    if r.call.ok and r.served_model in others:
+        await store.note_stand_in(p.id, model_id, r.served_model)
+        return False
+    if r.call.ok:
+        await store.clear_stand_in(p.id, model_id)
+    return True
+
+
 def spill_order(
     name: str,
     members: list[dict[str, Any]],
@@ -739,7 +801,9 @@ async def _quick_enough(p: AIProvider, model_id: str, tokens: int, at_once: int 
     return bool(reads) and at_once * tokens / reads <= OWN_FIRST_WORD
 
 
-async def _measure(p: AIProvider, key: str, model_id: str) -> None:
+async def _measure(
+    p: AIProvider, key: str, model_id: str, others: frozenset[str] = frozenset()
+) -> None:
     """How fast it reads now: one made-up text it cannot have kept, one word of answer."""
     try:
         if not await store.may_measure(p.id, model_id):
@@ -760,6 +824,9 @@ async def _measure(p: AIProvider, key: str, model_id: str) -> None:
             )
             if not r.call.ok:
                 return
+            if r.served_model in others:  # P217: not this model's speed
+                await store.note_stand_in(p.id, model_id, r.served_model)
+                return
             tokens = r.usage.prompt or PROBE_TOKENS
         except TimeoutError:
             tokens = PROBE_TOKENS
@@ -770,8 +837,8 @@ async def _measure(p: AIProvider, key: str, model_id: str) -> None:
         log.debug("could not measure %s", model_id, exc_info=True)
 
 
-def _measure_later(p: AIProvider, key: str, model_id: str) -> None:
-    job = asyncio.create_task(_measure(p, key, model_id))
+def _measure_later(p: AIProvider, key: str, model_id: str, others: frozenset[str]) -> None:
+    job = asyncio.create_task(_measure(p, key, model_id, others))
     _PROBES.add(job)
     job.add_done_callback(_PROBES.discard)
 

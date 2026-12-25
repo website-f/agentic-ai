@@ -25,6 +25,7 @@ class ScriptedLLM:
         self.replies: list[dict] = []
         self.requests: list[dict] = []
         self.hosts: list[str] = []
+        self.serves: dict[str, str] = {}  # the model asked -> the one that answers for it
 
     def say(self, text: str) -> "ScriptedLLM":
         self.replies.append({"content": text})
@@ -55,7 +56,7 @@ class ScriptedLLM:
             return httpx.Response(
                 200,
                 json={
-                    "model": body["model"],
+                    "model": self.serves.get(body["model"], body["model"]),
                     "choices": [
                         {
                             "finish_reason": "tool_calls" if msg.get("tool_calls") else "stop",

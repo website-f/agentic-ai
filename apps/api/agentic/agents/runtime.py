@@ -60,6 +60,7 @@ from . import (
     deliverable,
     goals,
     policy,
+    proof,
     scope_guard,
     tool_groups,
     verify,
@@ -1936,6 +1937,24 @@ async def _deliverable_gap(db: AsyncSession, task: Task, message: str | None) ->
     return None if got.ok else deliverable.nudge(got.missing)
 
 
+async def _nothing_behind(
+    db: AsyncSession, task: Task, message: str | None
+) -> tuple[proof.Claim | None, bool]:
+    """P217: what the answer says was done although no tool that can do it has run (proof.py),
+    and whether the agent was sent back for that before (in this run)."""
+    q = select(TaskEvent.id).where(TaskEvent.task_id == task.id, TaskEvent.kind == "unproven")
+    if task.started_at is not None:
+        q = q.where(TaskEvent.ts >= task.started_at)
+    again = await db.scalar(q.limit(1)) is not None
+    results = await db.execute(
+        select(AgentMessage.name, func.left(AgentMessage.content, 200)).where(
+            AgentMessage.task_id == task.id, AgentMessage.role == "tool"
+        )
+    )
+    did = proof.ran((n, c) for n, c in results.all())
+    return proof.missing(task_query(task), message or "", did, again=again), again
+
+
 async def finish(task_id: str, state: str, message: str | None) -> dict[str, Any] | None:
     """Settle a run. Returns CONTINUE when the self-check or the goal judge sends the work
     back: the task stays running and the same workflow continues (P29). Safe to retry.
@@ -1964,6 +1983,25 @@ async def _finish(task_id: str, state: str, message: str | None) -> dict[str, An
             return CONTINUE
         unchecked = False
         reviewing = task.source == "review"  # P21: a reviewer agent's verdict on others' work
+        # P217: "recorded in Prima", "sent": only when something that can do it really ran. Sent
+        # back once; said again, a job about Prima has failed and the person is told so.
+        if state == "done" and not reviewing and not task.output_schema:
+            said, again = await _nothing_behind(db, task, message)
+            if said is not None and not again:
+                return await _keep_working(
+                    db,
+                    task,
+                    agent,
+                    proof.nudge(said),
+                    "unproven",
+                    "it said this was done, but nothing had been carried out",
+                )
+            if said is not None:
+                told = proof.not_done(said)
+                if said.prima:
+                    state, message = "failed", told
+                else:
+                    message = f"{told}\n\n{message}"
         # P177a: the file or table the work asked for (an Excel, a PDF...) is there; if not,
         # the agent makes it, once. No model call.
         if state == "done" and not reviewing and (fix := await _deliverable_gap(db, task, message)):
@@ -2879,6 +2917,10 @@ async def _chat_turn(
     want = deliverable.wanted(text)
     made: list[str] = []
     fix_note: str | None = None
+    # P217: it said something was done that was not (proof.py): sent back once, with this note
+    # until it uses a tool (after that the note would ask for the same thing again).
+    sent_back = False
+    proof_note: str | None = None
     # P212c: the tools this request needs, not all of them (the others: open_tools).
     kit = tool_groups.kit(
         offered,
@@ -2916,6 +2958,8 @@ async def _chat_turn(
             )
         if fix_note:
             messages.append({"role": "user", "content": fix_note})
+        if proof_note:
+            messages.append({"role": "user", "content": proof_note})
         if last:
             messages.append({"role": "user", "content": FINAL_ROUND})
         tools = None if last else kit.shown()
@@ -2986,7 +3030,28 @@ async def _chat_turn(
             await _thinking_off(thinking, agent)
         if not reply.tool_calls and (reply.content or "").strip():
             reply.content = deliverable.own_links(reply.content)
-            if want:
+            # P217: "it has been recorded", "I have sent it": only when it really was.
+            said = proof.missing(
+                text,
+                reply.content,
+                proof.ran((m.name, m.content) for m in history if m.role == "tool"),
+                again=sent_back,
+            )
+            if said is not None and not sent_back and not last:
+                sent_back = True
+                proof_note = proof.nudge(said)
+                kit.named_in(proof_note)
+                if sink is not None:
+                    sink.reset()
+                continue
+            if said is not None:
+                told = proof.not_done(said)
+                reply.content = told if said.prima else f"{told}\n\n{reply.content}"
+                reuse = None
+                if sink is not None:
+                    sink.reset()
+                    sink.delta(reply.content)
+            elif want:
                 # P177a: the file or table asked for is in the answer, or linked from what the
                 # tools made, or the agent is sent back once to make it.
                 got = deliverable.check(want, reply.content, made)
@@ -3034,6 +3099,7 @@ async def _chat_turn(
             tool_calls=reply.tool_calls,
         )
         await db.commit()
+        proof_note = None
         for call in reply.tool_calls:
             fn = call.get("function") or {}
             name = str(fn.get("name", ""))

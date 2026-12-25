@@ -287,6 +287,22 @@ async def cool_model(provider_id: str, model: str, seconds: int) -> None:
         await valkey().set(f"ai_cooldown:{provider_id}:{model}", "1", ex=seconds)
 
 
+# P217 (live, 25 Dec 2026: the own server's Smart model had crashed, and its small model answered
+# in its name for hours, jobs included): an answer says which model wrote it. When it is another
+# one than was asked, the asked one rests, and for a day it is asked for one word before a job is
+# given to it (gateway._itself).
+STAND_IN_REST = 600
+
+
+async def note_stand_in(provider_id: str, model: str, served: str) -> None:
+    await valkey().set(f"ai_stand_in:{provider_id}:{model}", served, ex=86400)
+    await cool_model(provider_id, model, STAND_IN_REST)
+
+
+async def clear_stand_in(provider_id: str, model: str) -> None:
+    await valkey().delete(f"ai_stand_in:{provider_id}:{model}")
+
+
 # P177a (live, 7 days to 7 Dec: background file reading and mail sorting spent most of the
 # cloud model's per-minute allowance, and 91 people's chat turns then met its rate limit): a
 # cloud model that said "rate limit" is kept for people for a few minutes; background jobs use
@@ -385,6 +401,7 @@ class MemberState:
     quirks: frozenset[str] = frozenset()
     reasoning: bool = False
     left: tuple[int, int] | None = None  # P217: tokens left now, and the limit a minute
+    stand_in: str = ""  # P217: the model that lately answered in its name
 
 
 async def member_state(provider_id: str, model: str) -> MemberState:
@@ -396,13 +413,15 @@ async def member_state(provider_id: str, model: str) -> MemberState:
     pipe.smembers(f"ai_quirks:{provider_id}:{model}")
     pipe.exists(f"ai_reasoning:{provider_id}:{model}")
     pipe.get(f"ai_left:{provider_id}:{model}")
-    cool, model_cool, found, reasoning, left = await pipe.execute()
+    pipe.get(f"ai_stand_in:{provider_id}:{model}")
+    cool, model_cool, found, reasoning, left, other = await pipe.execute()
     return MemberState(
         cooling=max(int(cool), 0),
         model_cooling=max(int(model_cool), 0),
         quirks=frozenset(x.decode() if isinstance(x, bytes) else str(x) for x in found or set()),
         reasoning=bool(reasoning),
         left=left_now(left),
+        stand_in=other.decode() if isinstance(other, bytes) else str(other or ""),
     )
 
 
