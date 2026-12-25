@@ -185,7 +185,7 @@ def test_where_a_record_stands_is_no_memory():
         "Claims are submitted to HR by the 5th of each month.",
         "Leave requests must be recorded in Prima before the first day.",
         "The 2027 budget was approved by the CEO on 5 December 2026.",
-        "Nur Umiera binti Aris (HR) gives the first approval of a leave.",
+        "Nur Dahlia binti Contoh (HR) gives the first approval of a leave.",
     ):
         assert not proof.status_only(text), text
 
@@ -325,7 +325,7 @@ async def test_a_fact_that_only_says_where_a_record_stands_is_not_kept(client, l
         ("for now dont nees it", True),
         ("Tak perlu dulu", True),
         # a rule, whatever else it says
-        ("Not now. Always ask Umierah first.", False),
+        ("Not now. Always ask Dahlia first.", False),
         ("Dah hantar. Lain kali tanya saya dulu", False),
         ("Use the supplier price list in Files, not the web.", False),
         ("Wrong company: this one is run by Magnus Force", False),
@@ -416,7 +416,7 @@ async def test_what_was_read_in_prima_is_not_kept(client, llm, temporal):
         return asked
 
     assert await learned("prima_find", "prima_read") == 0
-    # P218: how it is done was looked up on the way ("Zuhana has 8 days left" was kept).
+    # P218: how it is done was looked up on the way ("Melati has 8 days left" was kept).
     how = ("use_skill", "update_plan", "prima_guide", "find_sop", "search_library")
     assert await learned(*how, "prima_read") == 0
     assert await learned("prima_read", "read_file") == 1  # a file as well

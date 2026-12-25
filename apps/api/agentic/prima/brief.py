@@ -109,6 +109,13 @@ def _known(v: Any) -> dict[str, str]:
     return out
 
 
+def names_in(v: Any) -> list[str]:
+    """Who the rows of an answer are about."""
+    rows = [_flat(r) for rows in _lists(v, "").values() for r in rows]
+    names = [r.get(c) for r in rows for c in ("name", "person.name", "userName")]
+    return [n for n in names if n and isinstance(n, str)]
+
+
 def _with_names(v: Any, known: dict[str, str], firms: dict[str, str]) -> Any:
     """The answer with "Siti (u-12)" where it says only u-12 (its own id stays as it is), and
     with a company's name alone."""
@@ -255,7 +262,7 @@ def _own(asked: str, name: str, cols: list[str]) -> str:
 _FORM = frozenset("sdn sdn. bhd bhd. berhad".split())
 
 
-def _said_in(text: str) -> Callable[[str], bool]:
+def said_in(text: str) -> Callable[[str], bool]:
     """Whether a text has every word of this one, each at the start of a word."""
     words = [w for w in text.split() if w not in _FORM] or text.split()
     marks = [re.compile(rf"(?<![a-z0-9]){re.escape(w)}") for w in words]
@@ -331,7 +338,7 @@ def _fits(values: list[list[str]], how: str, want: str) -> list[bool]:
     if not any(fits):  # no value is exactly this: one that has it, or its words, in it
         fits = [any(want in t for t in v) for v in values]
     if not any(fits):
-        said = _said_in(want)
+        said = said_in(want)
         fits = [any(said(t) for t in v) for v in values]
     return fits
 
@@ -340,7 +347,7 @@ def _keep(rows: Rows, cols: list[str], search: str) -> Rows:
     """The rows that fit every part of the search."""
     for names, how, wants in _conditions(search, rows, cols):
         if not names:
-            said = _said_in(wants[0])
+            said = said_in(wants[0])
             rows = [row for row in rows if said(" | ".join(_texts(row[1])).lower())]
             continue
         values = [[t.lower() for c in names for t in _texts(r.get(c))] for _, r in rows]
@@ -351,13 +358,13 @@ def _keep(rows: Rows, cols: list[str], search: str) -> Rows:
 
 
 def _where(rows: Rows, search: str, cols: list[str]) -> tuple[str, Rows, str]:
-    """Where the words searched for stand: "Zuhana" is the manager in 25 rows and one row's own
-    name. The total (26) is left out: it was taken for the people under Zuhana. And, when they
+    """Where the words searched for stand: "Melati" is the manager in many rows and one row's own
+    name. The total is left out: it was taken for the people under Melati. And, when they
     stand in more than one field, the rows of that name themselves and the other fields."""
     words = [w[0] for names, _, w in _conditions(search, rows, cols) if not names]
     if len(words) != 1:
         return "", [], ""
-    said = _said_in(words[0])
+    said = said_in(words[0])
     n = Counter(c for _, r in rows for c in cols if said(" | ".join(_texts(r.get(c))).lower()))
     if len(n) < 2:
         return "", [], ""
@@ -380,7 +387,9 @@ def _there(rows: Rows, cols: list[str], search: str) -> str:
         some = [f"{v or 'none'} {k}" for v, k in n.most_common(12)]
         if set(n) == {""} and (how[:1] in ("<", ">") or names[0] in _status(cols)):
             raise NotKnown(names[0], len(rows))  # a day, a number or how it stands; a flag is "no"
-        if names and f"; {names[0]} here: " not in out:
+        if set(n) == {""}:  # "22 overdue, but 0 marked late": nobody fills it in
+            out += f"; {names[0]} is empty in every row (none has it, or nobody fills it in)"
+        elif names and f"; {names[0]} here: " not in out:
             more = ", …" if len(n) > len(some) else ""
             out += f"; {names[0]} here: {', '.join(some)}{more}"
     return out
@@ -388,17 +397,20 @@ def _there(rows: Rows, cols: list[str], search: str) -> str:
 
 def _in_order(rows: Rows, cols: list[str], sort: str) -> Rows:
     """The rows by a field, smallest or earliest first ('-amount' or 'amount desc': the other way);
-    the rows without it last."""
+    the rows without it last. "17 tasks overdue" is more than "9 tasks overdue"."""
     name, _, way = re.sub(r"[: ]+", " ", sort.strip()).partition(" ")
     field = _fields(name.lstrip("-+"), cols)[0]
     said = [(row, _cell(row[1].get(field)).lower()) for row in rows]
-    some = [x for x in said if x[1]]
-    numbers = all(_number(v) is not None for _, v in some)
-    some.sort(
-        key=lambda x: (_number(x[1]) or 0.0) if numbers else x[1],
-        reverse=name[:1] == "-" or way.lower().startswith("desc"),
-    )
-    return [row for row, _ in some] + [row for row, v in said if not v]
+    down = name[:1] == "-" or way.lower().startswith("desc")
+    sizes = [(_number(re.sub(r"(?<=\d)\s+[a-z].*", "", v)), row) for row, v in said if v]
+    known = [(n, row) for n, row in sizes if n is not None]
+    if len(known) * 2 <= len(sizes):  # words or days, not numbers
+        some = sorted((x for x in said if x[1]), key=lambda x: x[1], reverse=down)
+        return [row for row, _ in some] + [row for row, v in said if not v]
+    known.sort(key=lambda x: x[0], reverse=down)
+    first = [row for _, row in known]
+    placed = {i for i, _ in first}
+    return first + [row for row in rows if row[0] not in placed]
 
 
 # ---------------------------------------------------------------- how it is shown
@@ -732,12 +744,21 @@ def _from_list(
     some = _keep(rows, cols, search) if search else rows
     mine: Rows = []
     beside = ""
+    order = _maybe(re.split(r"[: ]", sort.strip())[0].lstrip("-+"), cols) if by and sort else []
+    if order and (one := _maybe(by, cols)):
+        # "Who has the most tasks": in the order of their tasks, and counted by name. Every row is
+        # somebody else, so nothing is counted (it put the one name that two people share first).
+        if len({_cell(r.get(one[0])) for _, r in some}) > 0.8 * len(some) > 2:
+            by = ""
     if sort and not by:
         some = _in_order(some, cols, _own(sort, name, cols))
     if search:
         where, mine, beside = _where(some, search, cols)
         head += f"; {search!r} is {where}" if where else f", {len(some)} match {search!r}"
     if some and by:
+        counted = [_fields(x, cols)[0] for x in _names(by)]
+        if not any(_cell(r.get(c)) for _, r in some for c in counted):
+            return f"{head}; {by} is empty in every row (none has it, or nobody fills it in)", False
         # "status=overdue" where overdue is a number: that number is what is counted
         on = [c for names, how, _ in _conditions(search, rows, cols) if how == "on" for c in names]
         add = ",".join([*_names(show), *on])
@@ -773,7 +794,7 @@ def _from_list(
             head += f"\nrow {i}: {whole}"
         return head, True
     if len(mine) == 1 and mine[0] in some and not sort:
-        # In one table with the 25 under Zuhana, Zuhana was named as Zuhana's own boss.
+        # In one table with the people under Melati, Melati was named as their own boss.
         head += f"\nthe one of that name, row {mine[0][0]}: {_plainly(mine[0][1], cols, wanted)}"
         head += f"\nthe others only have {search!r} in {beside}:"
         some = [x for x in some if x[0] != mine[0][0]]
@@ -809,11 +830,13 @@ def _asked(v: Any, at: str, ways: Ways, start: int, limit: int, room: int) -> st
     """What was asked about the rows of a list: the list named by `part`, otherwise the biggest
     one that has these fields and matching rows."""
     search, fields, count_by, sort = ways
-    if isinstance(v, dict) and fields and not (search or count_by or sort):
-        keys = {_plain(k): k for k in v}  # fields of the answer itself: 'user,companies'
-        named = [keys.get(_plain(x)) for x in _names(fields)]
-        if named and all(n is not None for n in named):
-            return _look({n: v[n] for n in named}, at, room)
+    keys = {_plain(k): k for k in v} if isinstance(v, dict) else {}
+    # Fields of the answer itself: 'user,companies', or 'overdue' of one person's work.
+    every = _names(",".join((fields, count_by, sort, search))) if fields else []
+    named = [keys.get(_plain(x)) for x in every]
+    itself = {n: v[n] for n in named if n} if named and all(named) else {}
+    if itself and not (search or count_by or sort):
+        return _look(itself, at, room)
     lists = _lists(v, at)
     flat = {n: [(i, _flat(r)) for i, r in enumerate(rows, 1)] for n, rows in lists.items()}
 
@@ -835,8 +858,9 @@ def _asked(v: Any, at: str, ways: Ways, start: int, limit: int, room: int) -> st
         return _record(v, ways, main, at, room) if isinstance(v, dict) else ""
 
     # "How many days has Aina left" comes with a count in it: one record, if all it names is there.
-    if (count_by or sort) and all(map(lacks, lists)) and (text := own()):
-        return text
+    if (count_by or sort or itself) and all(map(lacks, lists)):
+        if text := _look(itself, at, room) if itself else own():
+            return text
     refused: NoSuch | None = None
     empty = ""
     for most in (False, True):
@@ -860,8 +884,9 @@ def _asked(v: Any, at: str, ways: Ways, start: int, limit: int, room: int) -> st
         # The part opened is one record, and the few rows in it are not what was meant: "annual
         # leave" in leave.balances was "0 match" in the law's own little table (live, 25 Dec 2026).
         raise NoList("this part is one record: its own values are the answer, not its lists")
-    if empty:
-        return empty
+    if empty:  # "late=true" found none of 19 late tasks (it is never filled in); 'overdue' is 19
+        said = {k: x for k, x in v.items() if type(x) in (int, float)} if keys else {}
+        return empty + (f"\nBeside the rows: {_js(said)[:300]}" if said else "")
     # The list meant may be the one with nothing in it: no claim yet, beside the mileage rates.
     none = [k for k, x in v.items() if x == []] if isinstance(v, dict) else []
     if isinstance(refused, NoField) and none:

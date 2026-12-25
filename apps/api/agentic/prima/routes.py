@@ -128,6 +128,7 @@ PAGES = {
     "leave.balances), the day they started (person.hiredOn), leave asked for, hours, papers, "
     "courses, warnings. A name may stand for "
     ":id, and me for the person asking",
+    "api/work/people/:id": "One person's work. A name may stand for :id",
 }
 
 # Whole pages that Prima's own screens read with a POST (P217). They only read (a test looks at
@@ -280,8 +281,11 @@ _CALLED = {
     "memos": "memo, pekeliling, notis, notice, circular",
     "reports": "laporan",
     "work": "kerja, tugasan, task",
+    "me work": "my task, my work, tugasan saya, tugas saya, kerja saya, task saya",
     "work summary": "overdue work, overdue task, work overdue, task overdue, kerja tertunggak, "
-    "tugasan tertunggak, kerja lewat, tugasan lewat",
+    "tugasan tertunggak, kerja lewat, tugasan lewat, tasks are overdue, open task, task not done, "
+    "tugasan belum siap, tugasan yang belum siap, kerja belum siap, kerja yang belum siap, "
+    "pending task, behind with work, how many tasks, berapa tugasan",
     "kpi": "prestasi",
     "offices": "pejabat, kunci, keys, lost and found, barang hilang",
     "branches": "cawangan",
@@ -294,9 +298,9 @@ _CALLED = {
     "works at, work for, works for, kerja di, bekerja di, jawatan, job title, what post, which "
     "post, what position, which position, pengurus, who manages, manager, hr director, "
     "finance director, general manager, company manager, hr manager",
-    "staff clock": "lewat, late, clocked in, not clocked in, signed in, belum masuk, belum clock "
-    "in, dah clock in, sudah clock in, tak clock in, yang clock in, clock in hari ini, clock in "
-    "today, belum punch",
+    "staff clock": "lewat, lambat, late, came in, come in, arrived, datang kerja, clocked in, not "
+    "clocked in, signed in, belum masuk, belum clock in, dah clock in, sudah clock in, tak clock "
+    "in, yang clock in, clock in hari ini, clock in today, belum punch",
     "alerts mine": "my approval, my approvals, kelulusan saya, my to do, notifications, notifikasi",
     "finance": "bayaran, payment, invois, e invoice, e invois, bajet, budget, bank, sst",
     "fwm cost": "kos, levi, levy",
@@ -660,6 +664,16 @@ SAYS = {
     "then title and managerId in that row; the people under someone: search managerId=<their "
     "name>; not everybody is in it: the staff of one company, to list or count: "
     "api/companies/<its name>/people, where person.role is office or guard",
+    "api/staff-clock": "office staff on one day; status in is clocked in and not out since, out "
+    "is clocked in and out again: who clocked in that day is both together; not_in never did; "
+    "who was late: hours.late=true, by hours.lateMin minutes; came in at clock.in.capturedAt",
+    "api/me/work": "the tasks of the person asking: open (title, dueAt, and state: open, overdue "
+    "or returned; late there means that more time was asked for), waitingReview, recentDone",
+    "api/work/people/:id": "overdue is how many tasks are past their day; in tasks each one's "
+    "state is open, overdue, returned or waiting_review (late there: more time was asked for)",
+    "api/work/summary": "departments: overdue is how many tasks are late now, due only last "
+    "week's; talk: everybody with 3 or more late, how many in reasons (who has the most: "
+    "sort=-reasons); the tasks of one person: api/work/people/<name>",
 }
 
 # The question is about all of them: "staf ikut syarikat", "which company has the most ...".

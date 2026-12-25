@@ -35,10 +35,10 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 
-from ..models import Branch
+from ..models import AgentMessage, Branch
 from ..prima import bodies, client, routes
 from ..prima.adopt import CENTRAL_NAMES
-from ..prima.brief import NoField, NoList, NoSuch, brief
+from ..prima.brief import NoField, NoList, NoSuch, brief, names_in, said_in
 from ..prima.client import PrimaError
 from .tools import Tool, ToolContext, _threat_note
 
@@ -84,11 +84,13 @@ def _plain(name: str) -> str:
 
 
 class NoRecord(ValueError):
-    """The person asking has no staff record: Prima cannot tell whose leave or claim it is."""
+    """The person asking has no staff record (Prima cannot tell whose leave or claim it is), or no
+    team."""
 
 
 class Twins(Exception):
-    """One name with a staff record in more than one company: [(the address, whose it is)]."""
+    """One person with a staff record in more than one company: the name asked for, and
+    [(the address, whose it is)]."""
 
 
 async def _central(ask: Ask, name: str) -> list[dict[str, str]]:
@@ -107,8 +109,23 @@ async def _central(ask: Ask, name: str) -> list[dict[str, str]]:
     return hits
 
 
+async def _at_work(ask: Ask, name: str) -> dict[str, str]:
+    """Somebody's work goes by the id of their sign-in, not of their staff record."""
+    if name.startswith("u-"):
+        return {name: name}
+    team: Any = (await ask("api/work/team")).json()  # my own team, and everybody for a leader
+    rows = [*(team.get("people") or []), *(team.get("staff") or [])]
+    known = {str(p.get("userId") or p.get("id")): str(p["name"]) for p in rows}
+    if not known:
+        raise NoRecord("Prima shows somebody's tasks only to their own manager and the leaders")
+    same = {i: n for i, n in known.items() if _plain(n) == _plain(name)}
+    return same or {i: n for i, n in known.items() if _plain(name) in _plain(n)}
+
+
 async def _called(ask: Ask, kind: str, name: str) -> dict[str, str]:
     """The records this person sees that go by a name, by id: one when it is sure."""
+    if kind == "staff member":
+        return await _at_work(ask, name)
     if kind != "company" and _ID.fullmatch(name) and not name.startswith("u-"):
         return {name: name}
     me: Any = (await ask("api/me")).json()
@@ -135,7 +152,30 @@ async def _called(ask: Ask, kind: str, name: str) -> dict[str, str]:
     return {h["id"]: f"{h['title']} ({h['detail'].strip(' ·')})" for h in same or hits}
 
 
-async def _ids(ask: Ask, method: str, path: str) -> tuple[str, str]:
+async def _request(ctx: ToolContext) -> str:
+    """What was asked for: the job, or the last message of the person in this chat."""
+    if ctx.task is not None:
+        return f"{ctx.task.title} {ctx.task.brief}"
+    if ctx.session_id is None:
+        return ""
+    mine = AgentMessage.session_id == ctx.session_id, AgentMessage.role == "user"
+    last = select(AgentMessage.content).where(*mine).order_by(AgentMessage.id.desc()).limit(1)
+    return await ctx.db.scalar(last) or ""
+
+
+def _the_one(found: dict[str, str], request: str) -> dict[str, str]:
+    """The one of several people whose name the request says the most of: a small model looked for
+    "Muhammad" when it was asked about Muhammad Jebat, and told the person there were too many."""
+    said = set(re.findall(r"\w{3,}", request.lower()))
+    of = {i: set(re.findall(r"\w{3,}", n.split(" (")[0].lower())) & said for i, n in found.items()}
+    most = max(map(len, of.values()), default=0)
+    best = {i: found[i] for i, words in of.items() if len(words) == most}
+    return best if most > 1 and len(best) == 1 else found
+
+
+async def _ids(
+    ask: Ask, method: str, path: str, request: Callable[[], Awaitable[str]] | None = None
+) -> tuple[str, str]:
     """The address with ids where names stood, and what to say about it."""
     row = routes.match(method, path)
     parts, places = path.split("/"), str(row["path"] if row else "").split("/")
@@ -144,6 +184,8 @@ async def _ids(ask: Ask, method: str, path: str) -> tuple[str, str]:
         kind = _WHOSE.get(place) or _WHOSE.get(places[i - 1]) if place.startswith(":") else None
         if kind is None:
             continue
+        if path.startswith("api/work/people/"):
+            kind = "staff member"
         name = parts[i]
         if name[:1] in ":<{":
             return path, f"put the {kind}'s id or name in place of {name}"
@@ -153,12 +195,15 @@ async def _ids(ask: Ask, method: str, path: str) -> tuple[str, str]:
             return path, str(e)
         if name in found:
             continue
+        if len(found) > 1 and request:
+            found = _the_one(found, await request())
         if len(found) != 1:
             some = "; ".join(f"{n} = {x}" for x, n in list(found.items())[:8])
+            some += f"; and {len(found) - 8} more" if len(found) > 8 else ""
             alike = len({_plain(n.split(" (")[0]) for n in found.values()}) == 1
             if alike and len(found) <= 3 and method == "GET":  # who works for two companies
                 here = [("/".join([*parts[:i], x, *parts[i + 1 :]]), n) for x, n in found.items()]
-                raise Twins(here)
+                raise Twins(name, here)
             return path, f"which {kind}? {some}" if some else f"there is no {kind} {name!r} here"
         parts[i], full = next(iter(found.items()))
         said.append(f"{name} is {full}: {parts[i]}")
@@ -338,12 +383,42 @@ def _filled(path: str, query: dict[str, Any], search: str) -> tuple[str, str]:
             continue
         whose = _WHOSE.get(x) or _WHOSE.get(parts[i - 1], "")
         beside = [x.strip(":<>{}"), whose, f"{whose}Id"] + ["name"] * (whose == "person")
-        said = re.fullmatch(r"(?:[\w.]*name\s*=\s*)?([^=<>!|,]+)", search)
+        said = re.sub(r"(?i)\b(?:or|and)\b|[\w.]*name\s*=", " ", search)  # "name=Siti OR name=Aina"
         if key := next((k for k in beside if query.get(k)), ""):
             parts[i] = str(query.pop(key))
-        elif whose == "person" and said:
-            parts[i], search = said[1].strip(), ""
+        elif whose == "person" and said.strip() and not re.search(r"[=<>!|,]", said):
+            parts[i], search = " ".join(said.split()), ""
     return "/".join(parts), search
+
+
+async def _whole_name(ctx: ToolContext, ans: client.Answer, search: str) -> str:
+    """The search for somebody by all of the name that the request has: "Lekir" is several people in
+    the chart, and it was asked about Muhammad Tuah Lekir."""
+    m = re.fullmatch(r"((?:[\w.]*name\s*=\s*)?)([^=<>!|,]+)", search)
+    if m is None or not ans.content_type.startswith("application/json"):
+        return search
+    said = said_in(m[2].lower())
+    found = {str(i): n for i, n in enumerate(set(names_in(ans.json()))) if said(n.lower())}
+    if len(found) < 2:
+        return search
+    one = _the_one(found, await _request(ctx))
+    return f"{m[1]}{next(iter(one.values()))}" if len(one) == 1 else search
+
+
+def _new_here(page: str, ans: client.Answer, look: dict[str, Any]) -> str:
+    """What to say beside the leave of somebody whose start day is not filled in: "8 days left,
+    under two years here" was said as a fact."""
+    asked = " ".join(str(look[k]) for k in ("part", "search", "fields")).strip()
+    if page != "api/people/:id/profile" or asked and "leave" not in asked:
+        return ""
+    value: Any = ans.json()
+    person = value.get("person") if isinstance(value, dict) else None
+    if not isinstance(person, dict) or person.get("hiredOn"):
+        return ""
+    return (
+        "the start day of this person is not filled in, so Prima counts their leave as for "
+        "somebody new, without leave taken before Prima: say that with the days; HR fills it in"
+    )
 
 
 async def _read(ctx: ToolContext, args: dict[str, Any]) -> str:
@@ -377,17 +452,27 @@ async def _read(ctx: ToolContext, args: dict[str, Any]) -> str:
         if ans is None or ans.status in (400, 403, 404):  # a name where an id belongs, or nothing
             if nowhere := _nowhere("GET", path):
                 return nowhere
-            right, note = await _ids(ask, "GET", path)
+            right, note = await _ids(ask, "GET", path, lambda: _request(ctx))
             if right != path:
                 path, ans = right, await ask(right, query)
+        if note.startswith("which "):  # "refused: not found (which ...)" was told as "no record"
+            return (
+                f"Error: more than one goes by that name. {note}. Read it again with the one that "
+                "the request names (their whole name, or the id); ask only when you cannot tell."
+            )
         if ans is None:
             return f"Error: that is not a Prima address{': ' if note else ''}{note}."
     except PrimaError as e:
         return f"Error: {e.message}"
     except Twins as e:  # told "which person?" with the same name twice, a small model gave up
-        texts = [f"{len(e.args[0])} records of one name: say each, with its company."]
+        name, pages = e.args
+        full = pages[0][1].split(" (")[0]
+        texts = [
+            f"{name} is {full}, with {len(pages)} staff records, one for each company they work "
+            "for: say what each one has, with its company."
+        ]
         again = {**args, "query": given, "search": look["search"]}
-        for page, who in e.args[0]:
+        for page, who in pages:
             texts.append(f"## {who}\n{await _read(ctx, {**again, 'path': page})}")
         return "\n\n".join(texts)
     if ans.status == 503:  # a page this office has switched off
@@ -398,8 +483,9 @@ async def _read(ctx: ToolContext, args: dict[str, Any]) -> str:
     look["search"] = ", ".join(x for x in (look["search"], rest) if x)
     whole = not any(look[k] for k in ("part", "search", "fields", "count_by"))
     page = str((routes.match("GET", path) or {}).get("path"))  # a person's whole file: 40 parts
-    about = routes.SAYS.get(path) or (routes.PAGES.get(page, "") if whole else "")
-    note = "; ".join(x for x in (note, about) if x)
+    about = routes.SAYS.get(path) or routes.SAYS.get(page) or whole and routes.PAGES.get(page)
+    note = "; ".join(x for x in (note, about, _new_here(page, ans, look)) if x)
+    look["search"] = await _whole_name(ctx, ans, look["search"])
     look["names"] = await _companies(ctx)
     try:  # a page can be a million letters: not on the event loop
         text = await asyncio.to_thread(_shown, ans, look)

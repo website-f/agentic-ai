@@ -95,7 +95,7 @@ _RULES: dict[str, re.Pattern[str]] = {
         re.I,
     ),
     RESEARCH: re.compile(
-        r"\b(research|find out|look up|compare|benchmark|market|competitors?|latest on|"
+        r"\b(research|find out|look up|compare|benchmark|market|competitors?|latest on(?! \d)|"
         r"selidik|kaji(an)?|cari maklumat|banding(kan)?|pasaran|pesaing)\b",
         re.I,
     ),
