@@ -82,6 +82,25 @@ def _in_prima(used: set[str]) -> bool:
     return all(t.startswith("prima_") and proof.only_read(t) for t in used)
 
 
+# "Siapa pengurus Goodwill?" tells nothing; a made-up "the Chief of Staff manages Goodwill" was
+# kept from it (live, 25 Dec 2026).
+_ASKS = re.compile(
+    r"(?:what|which|who|whom|whose|when|where|why|how|show|list|find|search|translate|"
+    r"apa(?:kah)?|siapa(?:kah)?|bila(?:kah)?|(?:di|yang)\s*mana|kenapa|mengapa|macam\s*mana|"
+    r"bagaimana|berapa|cari(?:kan)?|tunjuk(?:kan)?|senarai(?:kan)?|terjemah(?:kan)?)\b",
+    re.IGNORECASE,
+)
+_TELLS = re.compile(
+    r"\b(?:remember|note|from\s+now|always|never|ingat|catat|mulai|selalu|setiap\s+kali|jangan)\b",
+    re.IGNORECASE,
+)
+
+
+def _only_asks(said: str) -> bool:
+    parts = [x for x in re.split(r"(?<=[.!?])\s+|\n+", said.strip()) if x.strip()]
+    return not _TELLS.search(said) and all(x.endswith("?") or _ASKS.match(x) for x in parts)
+
+
 RESEARCH_TOOLS = frozenset({"research_gather", "web_search", "web_fetch", "browser_read"})
 MIN_FINDINGS = 200
 MAX_SOURCES = 15
@@ -297,6 +316,8 @@ async def learn_from_chat(db: AsyncSession, message_id: int) -> facts.Learned | 
     # P217/P218: the person's words. The answer teaches nothing when it was read in Prima or in
     # the office's own guides, or is the model talking ("I can help you with reports" was kept).
     said = [asked] if _in_prima(_found(tools.all())) else [asked, reply]
+    if said == [asked] and _only_asks(_said(asked)):
+        return facts.Learned()
     return await facts.learn(
         db,
         agent,

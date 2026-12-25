@@ -281,7 +281,8 @@ async def learn(
             db,
             agent,
             EXTRACT,
-            f"Agent: {agent.name}, {agent.role}\n\n{transcript[-TRANSCRIPT_CHARS:]}",
+            f"(The AI assistant here is {agent.name}, {agent.role}: that is no fact to keep.)\n\n"
+            f"{transcript[-TRANSCRIPT_CHARS:]}",
             "brain.extract",
             1000,
             "facts",

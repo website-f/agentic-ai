@@ -470,6 +470,25 @@ async def test_a_chat_about_prima_keeps_only_what_the_person_said(client, llm):
         assert "We use ABC now" in read and "Six end" not in read
 
 
+@pytest.mark.parametrize(
+    ("said", "tells"),
+    [
+        ("Siapa pengurus Goodwill Empire?", False),
+        ("berapa staf ada di Eagle 999", False),
+        ("Translate to English: Mesyuarat ditangguhkan ke hari Isnin.", False),
+        ("hi, what can you help me with?", False),
+        ("Which licences end? We use ABC now.", True),
+        ("Can you remember that Siti handles the KDN papers?", True),
+        ("Harga baru pembekal ialah RM4.20 sekeping.", True),
+        ("Tulis memo: pejabat tutup 1 Januari 2027.", True),
+    ],
+)
+def test_a_question_alone_tells_nothing(said, tells):
+    """Live, 25 Dec 2026: "Siapa pengurus Goodwill Empire?" was kept as "The Chief of Staff is the
+    primary manager of Goodwill Empire"."""
+    assert learn._only_asks(said) is not tells  # noqa: SLF001
+
+
 def test_what_the_office_knew_already_is_not_learned_again():
     known = (
         '<memory note="x">\nLeave is 8 to 12 days a year.\n</memory>\n\n'
