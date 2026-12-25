@@ -297,12 +297,12 @@ def _meant(query: str) -> list[list[frozenset[str]]]:
 def _index() -> tuple[tuple[dict[str, object], frozenset[str], frozenset[str]], ...]:
     def words(row: dict[str, object], *keys: str) -> frozenset[str]:
         # The ":companyId" of an address is a place to fill in, not what the action is about.
-        return _apart(re.sub(r":\w+", "", " ".join(str(row.get(k, "")) for k in keys)))
+        return apart(re.sub(r":\w+", "", " ".join(str(row.get(k, "")) for k in keys)))
 
     return tuple((r, words(r, "path", "name"), words(r, "doc")) for r in catalog())
 
 
-def _apart(text: str) -> frozenset[str]:
+def apart(text: str) -> frozenset[str]:
     """The single words: staffPay is staff and pay."""
     raw = re.sub(r"([a-z])([A-Z])", r"\1 \2", text)
     return frozenset(_one(w) for w in _WORD.findall(raw.lower()))
@@ -367,11 +367,11 @@ def near(path: str, method: str, words: str = "") -> str:
 def holds(path: str, query: str, room: int = 200) -> str:
     """What a page holds, the lists that the question names first, then its main one:
     "departments: name, people, due, overdue"."""
-    asked, own = _apart(query), _apart(path.rsplit("/", 1)[-1]) | {"row"}
+    asked, own = apart(query), apart(path.rsplit("/", 1)[-1]) | {"row"}
 
     def order(text: str) -> tuple[int, bool]:
         name = text.removeprefix("lists: ").split(": ")[0]
-        return -len(asked & _apart(text)), not own & _apart(name)
+        return -len(asked & apart(text)), not own & apart(name)
 
     text = "; ".join(sorted(_gives().get(path, "").split("; "), key=order))
     return text if len(text) <= room else text[:room].rsplit(",", 1)[0] + ", …"

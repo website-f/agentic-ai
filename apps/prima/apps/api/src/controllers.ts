@@ -1982,6 +1982,10 @@ export class AppController {
 
   @Post('grc/reports/:id/:action')
   whistleStep(@UserId() uid: string, @Param('id') id: string, @Param('action') action: string, @Body() b: { text?: unknown }) {
+    // Agentic Office (P217): this address is registered first, so it answered the two below ("action must be ...").
+    // The same line stands in five more places: test/first-address.test.ts finds every address answered by another.
+    if (action === 'message') return this.whistleMessage(uid, id, b);
+    if (action === 'review') return this.whistleReview(uid, id, b as Record<string, unknown>);
     const a = (['acknowledge', 'investigate', 'note', 'close'] as const).find((x) => x === action);
     if (!a) throw new BadRequestException('action must be acknowledge, investigate, note or close');
     return this.db.asUser(uid, (svc, u) => svc.whistleStep(u, id.slice(0, 160), a, str(b.text ?? '', 'text', 1000)));
@@ -2579,6 +2583,12 @@ export class AppController {
       ok?: unknown;
     },
   ) {
+    // Agentic Office (P217): renewals/kdn/:op (Part W, registered later) was answered here, so its page never opened
+    if (id === 'kdn') {
+      if (!/^[a-zA-Z]{2,30}$/.test(action)) throw new BadRequestException('Unknown KDN renewal action');
+      if (!b || typeof b !== 'object' || Array.isArray(b)) throw new BadRequestException('Send the details as an object');
+      return this.db.asUser(uid, (svc, u) => svc.kdnAct(u, action, b));
+    }
     const a = (['open', 'paper', 'addPaper', 'sign', 'fee', 'submit', 'agency', 'return', 'renewed', 'confirm'] as const).find(
       (x) => x === action,
     );
@@ -2940,6 +2950,7 @@ export class AppController {
 
   @Post('quality/:action')
   qualityAction(@UserId() uid: string, @Param('action') action: string, @Body() b: Record<string, unknown>) {
+    if (action === 'risk-briefing') return this.recordRiskBriefing(uid, b); // Agentic Office (P217): answered here first
     if (!/^[a-zA-Z]{2,30}$/.test(action)) throw new BadRequestException('Unknown quality action');
     if (!b || typeof b !== 'object' || Array.isArray(b)) throw new BadRequestException('Send the details as an object');
     return this.db.asUser(
@@ -2959,6 +2970,9 @@ export class AppController {
   registerAction(@UserId() uid: string, @Param('action') action: string, @Body() b: Record<string, unknown>) {
     if (!/^[a-zA-Z]{2,30}$/.test(action)) throw new BadRequestException('Unknown register action');
     if (!b || typeof b !== 'object' || Array.isArray(b)) throw new BadRequestException('Send the details as an object');
+    // Agentic Office (P217): the duty map registers (Part Z) have this same address, registered later
+    if (['board', 'list', 'put', 'check', 'setApprover', 'rentalMonth'].includes(action))
+      return this.db.asUser(uid, (svc, u) => svc.registerAct(u, action, b));
     return this.db.asUser(uid, (svc, u) => svc.registers.act(u, action, b));
   }
 
@@ -4934,6 +4948,7 @@ export class AppController {
 
   @Post('pay-changes/:id/:decision')
   decidePayChange(@UserId() uid: string, @Param('id') id: string, @Param('decision') decision: string, @Body() b: { note?: unknown }) {
+    if (decision === 'vc-record') return this.recordPayVc(uid, id, b); // Agentic Office (P217): answered here first
     if (decision !== 'verify' && decision !== 'reject') throw new BadRequestException('verify or reject');
     return this.db.asUser(uid, (svc, u) =>
       svc.decidePayChange(u, id.slice(0, 80), decision === 'verify', b.note == null ? '' : str(b.note, 'note', 300)),
@@ -9757,6 +9772,7 @@ export class AppController {
     @Param('action') action: string,
     @Body() b: { note?: unknown; proof?: unknown },
   ) {
+    if (action === 'insurance') return this.caseInsurance(uid, id, b); // Agentic Office (P217): answered here first
     const a = CASE_ACTIONS.find((x) => x === action);
     if (!a) throw new BadRequestException('unknown action');
     const note = b.note == null ? '' : str(b.note, 'note', 4000);

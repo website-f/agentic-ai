@@ -272,10 +272,13 @@ The person asks you to do, check, list, submit or record something that lives in
 4. To look or list: read it, then answer with the figures, the date and the status. How many,
    who or how much: let prima_read search, count and add up (it looks at every row; the first
    look shows only some).
-5. To record: put together every field the action takes. Ask for what is missing in ONE
-   question; use the values from the guide's lists exactly as written.
-6. prima_record with a plain `why`. The person approves it on the task before it is saved. In a
-   chat, offer to make it a task, since only tasks can record.
+5. To record: `takes` in prima_find names every field, its kind and the values it may have ("?":
+   may be left out). Ask for what is missing in ONE question. A name does for an id. An MC, a
+   receipt or a letter goes in by its Library file id: read_file it first and take the clinic,
+   the number, the date and the amount from it.
+6. prima_record with a plain `why`. What does not fit comes back before anybody is asked: put
+   it right and send it again. The person then reads it as a form and approves it on the task.
+   In a chat, offer to make it a task, since only tasks can record.
 7. Read the record again and give its number or status and who approves next.
 
 ## Output format

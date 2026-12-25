@@ -2,6 +2,7 @@
 15,000 letters of a page: three of 291 people. Now it knows how many rows there are, and what it
 asks about them is worked out over all of them."""
 
+import json
 import re
 from types import SimpleNamespace
 
@@ -286,7 +287,8 @@ async def test_through_the_tool(monkeypatch):
     # What Prima answers to a record: enough to see it was saved.
     answer("api/claims", {"claim": {"id": "cl-9", "status": "waiting"}, **staff()})
     record = TOOLS["prima_record"].handler
-    out = await record(ctx, {"path": "api/claims", "body": {"amount": 12}, "why": "taxi"})
+    clinic = {"kind": "MEDICAL", "date": "2026-12-20", "amount": 12, "walletIds": ["doc-1"]}
+    out = await record(ctx, {"path": "api/claims", "body": clinic, "why": "clinic"})
     assert '"id":"cl-9"' in out and len(out) < 4_500
     answer("api/leave", {"message": "Only HR runs payroll."}, 403)
     out = await read(ctx, {"path": "api/leave"})
@@ -604,12 +606,14 @@ async def test_nobody_is_asked_to_approve_what_prima_cannot_take(asked):
     async def wrong(path: str, body: object = None) -> str:
         return await wrong_record(CTX, {"path": path, "body": body, "why": "x"})  # type: ignore[arg-type]
 
-    assert await wrong("api/claims", {"amount": 12}) == ""
-    assert await wrong("api/companies/co-eagle-999/quotations") == ""
+    clinic = {"kind": "MEDICAL", "date": "2026-12-20", "amount": 12, "walletIds": ["doc-1"]}
+    assert await wrong("api/claims", clinic) == ""
+    assert "it needs " in await wrong("api/companies/co-eagle-999/quotations")
     assert "Near it: " in await wrong("api/claims/new-one/please")
-    assert await wrong("api/companies/Eagle 999/quotations") == (
+    day = {"date": "2026-12-20"}
+    assert await wrong("api/companies/Eagle 999/attendance/lock", day) == (
         "Error: use the id in the path: Eagle 999 Sdn Bhd is co-eagle-999 "
-        "(path api/companies/co-eagle-999/quotations)."
+        "(path api/companies/co-eagle-999/attendance/lock)."
     )
     assert "JSON object" in await wrong("api/claims", "twelve")
 
@@ -793,9 +797,10 @@ async def test_a_company_named_in_a_record_goes_as_its_id(asked, monkeypatch):
         return prima.Answer(200, "application/json", b"{}")
 
     monkeypatch.setattr(prima, "call", call)
-    body = {"companyId": "merdeka network sdn bhd", "note": "Merdeka Network Sdn Bhd", "days": 2}
-    await TOOLS["prima_record"].handler(CTX, {"path": "api/leave", "body": body, "why": "x"})
-    assert sent == ['{"companyId":"merdeka","note":"Merdeka Network Sdn Bhd","days":2}']
+    body = {"companyId": "merdeka network sdn bhd", "type": "ARMS", "severity": "P3"}
+    body |= {"title": "Merdeka Network Sdn Bhd", "description": "x"}
+    await TOOLS["prima_record"].handler(CTX, {"path": "api/cases", "body": body, "why": "x"})
+    assert sent == [json.dumps(body | {"companyId": "merdeka"}, separators=(",", ":"))]
 
 
 def test_what_a_page_holds_goes_with_its_address():

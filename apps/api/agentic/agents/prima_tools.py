@@ -10,7 +10,10 @@ cases...) for the person it acts for.
   Prima wants its id, filters Prima's action does not take; a wrong one gets the nearest real ones;
 - prima_record: record in Prima (any POST): apply for leave, file a claim, prepare a
   draft, decide a request... A person approves every one first (default mode "ask", high
-  risk, so autonomy "auto" does not skip it).
+  risk, so autonomy "auto" does not skip it). Before they are asked it is held against what the
+  action takes (agentic/prima/bodies.py, P217): a wrong word, a missing field or a file Prima
+  does not keep goes back to the AI. A name does for an id, a Library file for a document, and
+  the person reads a form ("Kind: Annual, From: 14 Jan 2027"), not JSON.
 
 Always as the person who asked: the one chatting, or who gave the task. Never as anyone else,
 and never for the office's own work (a mail rule, an agent's own idea) where nobody asked.
@@ -21,6 +24,7 @@ matching one before acting.
 """
 
 import asyncio
+import base64
 import json
 import re
 from collections.abc import Awaitable, Callable
@@ -32,7 +36,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 
 from ..models import Branch
-from ..prima import client, routes
+from ..prima import bodies, client, routes
 from ..prima.brief import NoField, NoList, NoSuch, brief
 from ..prima.client import PrimaError
 from .tools import Tool, ToolContext, _threat_note
@@ -254,8 +258,11 @@ async def _find(ctx: ToolContext, args: dict[str, Any]) -> str:
         return "No Prima action matches. Try other words (leave, claim, attendance, pay...)."
     asked = str(args.get("query") or "")
     for i, r in enumerate(rows[:5]):  # which of them has what is asked, and what it is called
-        if r["method"] == "GET" and (has := routes.holds(str(r["path"]), asked)):
+        path = str(r["path"])
+        if r["method"] == "GET" and (has := routes.holds(path, asked)):
             rows[i] = {**r, "holds": has}
+        elif r["method"] == "POST" and (takes := bodies.asks(path, asked)):
+            rows[i] = {k: v for k, v in r.items() if k != "body"} | {"takes": takes}
     return json.dumps(rows, ensure_ascii=False, indent=1)
 
 
@@ -316,39 +323,154 @@ async def _read(ctx: ToolContext, args: dict[str, Any]) -> str:
     return _said("GET", path, ans, text, note)
 
 
+# Whose record an id in a body is, by the name of its field: a name will do there too.
+_BODY_IDS = {
+    "personId": "person", "forPersonId": "person", "companyId": "company", "siteId": "site",
+}  # fmt: skip
+
+
+async def _now(ask: Ask, path: str, body: dict[str, Any]) -> dict[str, Any]:
+    """The values a record has now. Prima's record form is saved as a whole, and what is not in
+    it is emptied: a new expiry date must not take the licence's title away."""
+    kind = path.removeprefix(f"{bodies.RECORDS}/")
+    record = body.get("id") or (body.get("companyId") if kind == "company" else None)
+    if path != f"{bodies.RECORDS}/{kind}" or not record or not _ID.fullmatch(str(record)):
+        return {}
+    ans = await ask(f"{path}/form", urlencode({"id": record}))
+    form: Any = ans.json() if ans.status == 200 else {}
+    return {k: v for k, v in (form.get("values") or {}).items() if v not in (None, "")}
+
+
+async def _ready(
+    ctx: ToolContext, ask: Ask, args: dict[str, Any]
+) -> tuple[str, dict[str, str], Any, dict[str, str]]:
+    """What is sent to Prima: the address and what stands after its "?", the body as the action
+    takes it, and what a person reads in place of an id. ValueError says why Prima could not
+    take it."""
+    path, query = _address(args.get("path"))
+    body = args.get("body") or {}
+    if nowhere := _nowhere("POST", path):
+        raise ValueError(nowhere.removeprefix("Error: "))
+    companies = await _companies(ctx)
+    body = _with_ids(body, {name.lower(): i for i, name in companies.items()})
+    if not isinstance(body, dict):
+        return path, query, body, {}
+    # An id that goes after the "?" is often put in the body (api/assets/extras/room/step).
+    after = [k for k in (routes.match("POST", path) or {}).get("query") or () if k in body]
+    if after and (fields := bodies.taken(path)[1]) is not None:
+        moved = {k: str(body[k]) for k in after if k not in fields and f"{k}?" not in fields}
+        query, body = moved | query, {k: v for k, v in body.items() if k not in moved}
+    called: dict[str, str] = {}
+    own = bodies.OWN.get(path)
+    if own and not (body.get(own) or body.get("staffNo")):
+        me: Any = (await ask("api/me")).json().get("user") or {}
+        body, called = {**body, own: me.get(own)}, {own: str(me.get("name") or "")}
+    if isinstance(body.get("values"), dict):
+        body = {**body, "values": await _now(ask, path, body) | body["values"]}
+    body, wrong = bodies.fit(path, body)
+    if wrong:
+        action = bodies.taken(path)[0]
+        raise ValueError(f"{wrong}. {action} takes: {bodies.asks(action, path)}")
+    for field, kind in _BODY_IDS.items():
+        name = body.get(field)
+        if not name or not isinstance(name, str) or field in called:
+            continue
+        if name in companies:
+            called[field] = companies[name]
+            continue
+        found = await _called(ask, kind, name)
+        if name not in found:
+            if len(found) != 1:
+                some = "; ".join(f"{n} = {x}" for x, n in list(found.items())[:8])
+                raise ValueError(
+                    f"{field}: which {kind}? {some}" if some else f"there is no {kind} {name!r}"
+                )
+            name = body[field] = next(iter(found))
+        called[field] = found[name]
+    return path, query, body, called
+
+
+async def _papers(ctx: ToolContext, path: str, body: Any) -> tuple[Any, dict[str, str]]:
+    """The body with the Library files it names as Prima keeps documents, and their names."""
+    from ..documents import storage
+    from .browser_tools import upload_files
+
+    called: dict[str, str] = {}
+    for field in bodies.documents(path) if isinstance(body, dict) else []:
+        papers: list[Any] = []
+        for given in body.get(field) or []:
+            ref = given if isinstance(given, str) else ""
+            if isinstance(given, dict) and not (given.get("data") or given.get("url")):
+                ref = str(given.get("file_id") or given.get("id") or given.get("file") or "")
+            if not ref or ref.startswith("https://"):  # a SharePoint link, or as Prima sends one
+                papers.append({"kind": "link", "url": ref} if ref else given)
+                continue
+            files, wrong = await upload_files(ctx, [ref])
+            if wrong:
+                raise ValueError(f"{field}: {wrong}")
+            try:
+                data = await storage.read(ctx.db, files[0])
+            except storage.StorageError as e:
+                raise ValueError(f"{files[0].name}: {e}") from e
+            mime, data = await asyncio.to_thread(bodies.paper, data, files[0].name)
+            coded = base64.b64encode(data).decode()
+            papers.append(
+                {
+                    "kind": "document",
+                    "name": files[0].name[:120],
+                    "data": f"data:{mime};base64,{coded}",
+                }
+            )
+            known = f"{files[0].name} ({max(1, len(data) // 1024)} KB)"
+            called[field] = ", ".join(x for x in (called.get(field), known) if x)
+        if papers:
+            body = {**body, field: papers}
+    return body, called
+
+
 async def wrong_record(ctx: ToolContext, args: dict[str, Any]) -> str:
-    """Why Prima could not take this at all, said before a person is asked to approve it."""
+    """Why Prima could not take this at all, said before a person is asked to approve it. When
+    it can, `args` hold it as it will be sent, with the form the person reads."""
     if not isinstance(args.get("body") or {}, dict | list):
         return "Error: body must be a JSON object."
-    path, _ = _address(args.get("path"))
-    if nowhere := _nowhere("POST", path):
-        return nowhere
     ask = await _asker(ctx)
     if isinstance(ask, str):
         return ask
     try:
+        path, query, body, called = await _ready(ctx, ask, args)
+        files = (await _papers(ctx, path, body))[1]
         right, note = await _ids(ask, "POST", path)
-    except (PrimaError, ValueError, KeyError):  # Prima itself says what is wrong, when it is asked
+    except ValueError as e:
+        return f"Error: nothing was sent and nobody was asked yet: {e}."
+    except (PrimaError, KeyError):  # Prima itself says what is wrong, when it is asked
         return ""
-    return f"Error: use the id in the path: {note} (path {right})." if note else ""
+    if note:
+        return f"Error: use the id in the path: {note} (path {right})."
+    if isinstance(body, dict) and isinstance(body.get("values"), dict):
+        # Only what the AI gave: the rest of the record is read again when it is sent.
+        given = bodies.fit(path, args.get("body") or {})[0].get("values") or {}
+        body = {**body, "values": {k: v for k, v in body["values"].items() if k in given}}
+    args["path"], args["body"] = f"{path}?{urlencode(query)}" if query else path, body
+    if isinstance(body, dict):
+        args["page"], args["form"] = "Prima", bodies.form(path, query | body, called | files)
+    return ""
 
 
 async def _record(ctx: ToolContext, args: dict[str, Any]) -> str:
-    body = args.get("body") or {}
-    if not isinstance(body, dict | list):
+    if not isinstance(args.get("body") or {}, dict | list):
         return "Error: body must be a JSON object."
-    path, _ = _address(args.get("path"))
     ask = await _asker(ctx)
     if isinstance(ask, str):
         return ask
-    ids = {name.lower(): i for i, name in (await _companies(ctx)).items()}
-    raw = json.dumps(_with_ids(body, ids), ensure_ascii=False, separators=(",", ":")).encode()
     try:
-        ans = await ask(path, "", "POST", raw)
+        path, query, body, _ = await _ready(ctx, ask, args)
+        body = (await _papers(ctx, path, body))[0]
+        raw = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
+        ans = await ask(path, urlencode(query), "POST", raw)
     except PrimaError as e:
         return f"Error: {e.message}"
-    if ans.status == 404 and (nowhere := _nowhere("POST", path)):
-        return nowhere
+    except ValueError as e:
+        return f"Error: nothing was sent: {e}."
     return _said("POST", path, ans, _shown(ans, {"room": RECORDED}))
 
 
@@ -416,7 +538,11 @@ PRIMA_TOOLS = [
         _p(
             {
                 "path": {"type": "string", "description": "a POST path from prima_find"},
-                "body": {"type": "object", "description": "the JSON the action takes"},
+                "body": {
+                    "type": "object",
+                    "description": "the fields the action takes (`takes` in prima_find); for a "
+                    "document (an MC, a receipt) a list of Library file ids",
+                },
                 "why": {"type": "string", "description": "what this records, in one sentence"},
             },
             ["path", "body", "why"],

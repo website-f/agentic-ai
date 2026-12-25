@@ -585,12 +585,14 @@ dl.facts {
   gap: 12px;
   min-width: 0;
 }
+/* A row's words: the name and its status labels on one line, the small lines under it. (As a column every label and
+   button was stretched over the full width, P217.) */
 .item-main {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
   min-width: 0;
   flex: 1;
+}
+.item-main > * + div {
+  margin-top: 4px;
 }
 /* .list-button wraps a tile (a tappable Kpi) or a whole row; it keeps the look of what it wraps. */
 button.list-button {

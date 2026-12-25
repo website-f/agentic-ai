@@ -459,10 +459,11 @@ async def test_the_ai_works_in_prima_as_the_person_who_asked(client, prima_on):
         out = await TOOLS["prima_read"].handler(ctx, {"path": "/leave", "query": {"waiting": "1"}})
         assert '"url":"/api/leave?waiting=1"' in out and '"as":"u-owner"' in out
         assert prima_on[-1].headers["x-office-via"] == "agent:Chief of Staff"
+        body = {"kind": "MEDICAL", "date": "2026-12-20", "walletIds": ["doc-1"], "amount": 12}
         out = await TOOLS["prima_record"].handler(
-            ctx, {"path": "api/claims", "body": {"amount": 12}, "why": "taxi claim"}
+            ctx, {"path": "api/claims", "body": body, "why": "clinic"}
         )
-        assert '"body":"{\\"amount\\":12}"' in out
+        assert '\\"kind\\":\\"MEDICAL\\"' in out and '\\"amount\\":12}"' in out
         refused = await TOOLS["prima_read"].handler(ctx, {"path": "api/staff-pay"})
         assert refused.startswith("Error: Prima refused (403)") and "Only HR" in refused
 

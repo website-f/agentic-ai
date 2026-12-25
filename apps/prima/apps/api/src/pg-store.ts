@@ -1473,7 +1473,13 @@ export class PgStore implements Store {
     if (PgStore.CLEANING_OPS.has(table) && !(await this.cleaningOpsReady()))
       throw new BadRequest('Cleaning and duty plans are not installed in this database yet.');
     if (PgStore.AM_EXTRAS.has(table) && !(await this.amExtrasReady())) throw new BadRequest(PgStore.AM_EXTRAS_MISSING);
-    if ('id' in patch || 'companyId' in patch) throw new Error('id and companyId cannot be changed');
+    // Agentic Office (P217): 51 places save a whole row again (a face, a website, a reporting line), which worked only the
+    // first time. Its own id and company say nothing new; another id or company is refused as before.
+    const { id: own, companyId: company, ...rest } = patch as { id?: Id; companyId?: Id | null };
+    const now = 'companyId' in patch ? ((await this.get(table, id)) as { companyId?: Id | null } | undefined) : undefined;
+    if (('id' in patch && own !== id) || (now && (now.companyId ?? null) !== (company ?? null)))
+      throw new Error('id and companyId cannot be changed');
+    patch = rest as Partial<Row<T>>;
     if ((await this.payFormulaTable(table)) === 'missing') throw new Error(missingMessage(table));
     if (PgStore.ITEMS.has(table)) {
       if (!(await this.itemsReady())) throw new Error(PgStore.ITEMS_OFF);
