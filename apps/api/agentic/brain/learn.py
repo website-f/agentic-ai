@@ -5,6 +5,7 @@ Runs in the worker (Temporal activities), never in the request path.
 
 import logging
 import re
+from collections.abc import Iterable
 from typing import Any
 
 from sqlalchemy import select
@@ -19,6 +20,7 @@ log = logging.getLogger("agentic.brain.learn")
 
 MIN_CHAT_CHARS = 25
 TOOL_RESULT_CHARS = 600
+READ = "(read, and kept where it was read)"
 
 
 # What the office itself put into a message: known already (brain/recall.py, brain/lessons.py).
@@ -36,12 +38,21 @@ def _transcript(task: Task | None, msgs: list[AgentMessage]) -> str:
             continue
         if m.role == "tool":
             # P217: one leave request filled the memory with seven lines of the handbook it had
-            # read past. What mattered of a page, a file or Prima is in the agent's own words.
-            if not proof.only_read(m.name):
-                out.append(f"TOOL {m.name}: {m.content[:TOOL_RESULT_CHARS]}")
+            # read past. What mattered of a page, a file or Prima is in the agent's own words;
+            # that it was read, and where, is said, so that Prima's figures are not kept either.
+            what = READ if proof.only_read(m.name) else m.content[:TOOL_RESULT_CHARS]
+            if (line := f"TOOL {m.name}: {what}") not in out:
+                out.append(line)
         elif said := _OURS.sub("", m.content).strip():
             out.append(f"{m.role.upper()}: {said}")
     return "\n\n".join(out)
+
+
+def _from_prima(tools: Iterable[str | None]) -> bool:
+    """The answer was read in Prima and nowhere else. Kept, it would be yesterday's licences and
+    balances tomorrow: Prima is read again each time."""
+    used = {str(t) for t in tools if t} - {"open_tools"}
+    return bool(used) and all(t.startswith("prima_") and proof.only_read(t) for t in used)
 
 
 RESEARCH_TOOLS = frozenset({"research_gather", "web_search", "web_fetch", "browser_read"})
@@ -201,15 +212,20 @@ async def learn_from_task(db: AsyncSession, task_id: str) -> facts.Learned | Non
     except Exception:  # noqa: BLE001 - the page is extra; facts are learned regardless
         await db.rollback()
         log.warning("could not save research of %s", task.id, exc_info=True)
-    learned = await facts.learn(
-        db,
-        agent,
-        await for_agent(db, agent),
-        _transcript(task, msgs),
-        source_kind="task",
-        source_id=task.id,
-        source_label=f'task "{task.title[:120]}"',
-    )
+    if _from_prima(m.name for m in msgs if m.role == "tool") and not any(
+        m.role == "user" and "recall_run" not in (m.meta or {}) for m in msgs
+    ):
+        learned = facts.Learned()  # P217: and nobody said a word more: nothing to keep
+    else:
+        learned = await facts.learn(
+            db,
+            agent,
+            await for_agent(db, agent),
+            _transcript(task, msgs),
+            source_kind="task",
+            source_id=task.id,
+            source_label=f'task "{task.title[:120]}"',
+        )
     await store.append_log(
         db,
         ws,
@@ -240,11 +256,20 @@ async def learn_from_chat(db: AsyncSession, message_id: int) -> facts.Learned | 
     session = await db.get(ChatSession, reply.session_id)
     if agent is None or session is None:
         return None
+    tools = await db.scalars(
+        select(AgentMessage.name).where(
+            AgentMessage.session_id == reply.session_id,
+            AgentMessage.role == "tool",
+            AgentMessage.id > asked.id,
+            AgentMessage.id < reply.id,
+        )
+    )
+    said = [asked] if _from_prima(tools.all()) else [asked, reply]  # P217: the person's words
     return await facts.learn(
         db,
         agent,
         await for_agent(db, agent),
-        _transcript(None, [asked, reply]),
+        _transcript(None, said),
         source_kind="chat",
         source_id=session.id,
         source_label=f'chat "{session.title[:120]}"',

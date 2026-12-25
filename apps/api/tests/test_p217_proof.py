@@ -12,7 +12,16 @@ from agentic.agents import proof, runtime
 from agentic.brain import facts, learn, lessons
 from agentic.core.db import SessionLocal
 from agentic.engine import gateway, store
-from agentic.models import AgentMessage, BrainFact, LLMCall, Task, TaskEvent
+from agentic.models import (
+    Agent,
+    AgentMessage,
+    BrainFact,
+    ChatSession,
+    LLMCall,
+    Task,
+    TaskEvent,
+    User,
+)
 
 from .conftest import csrf
 from .test_agents import (  # noqa: F401
@@ -374,6 +383,80 @@ async def test_what_was_only_read_is_not_learned_again(client, llm, temporal):
     read = llm.requests[-1]["messages"][-1]["content"]
     assert "two weeks before" in read and "Told Ben" in read and "a week before" in read
     assert "JKKP 8" not in read and "12 days" not in read
+    assert f"TOOL prima_read: {learn.READ}" in read  # where the answer comes from is said
+    assert "after TOOL prima_read" in facts.EXTRACT
+
+
+async def test_what_was_read_in_prima_is_not_kept(client, llm, temporal):
+    """Live, 25 Dec 2026: "Six companies have KDN licences expiring on 31 December 2026" went into
+    the memory. Next year it would still say so. A job costs no model call for this."""
+    o = await office(client)
+    agent = await new_agent(client, o, "Aina")
+
+    async def learned(*tools: str, person: str = "") -> int:
+        task = await new_task(client, agent, "Licences", "Which licences end first?")
+        async with SessionLocal() as db:
+            _, a, _ = await runtime._load(db, task["id"])
+            for i, name in enumerate(tools):
+                runtime._add(
+                    db, a, "tool", task_id=task["id"], content="x", tool_call_id=f"c{i}", name=name
+                )
+            if person:
+                runtime._add(db, a, "user", task_id=task["id"], content=person)
+            await db.commit()
+        await runtime.finish(task["id"], "done", "Six licences end on 31 December 2026.")
+        before = len(llm.requests)
+        llm.say('{"facts": []}')
+        async with SessionLocal() as db:
+            out = await learn.learn_from_task(db, task["id"])
+        assert out is not None and out.total == 0
+        asked = len(llm.requests) - before
+        if not asked:
+            llm.replies.pop()
+        return asked
+
+    assert await learned("prima_find", "prima_read") == 0
+    assert await learned("prima_read", "read_file") == 1  # a file as well
+    assert await learned("prima_read", person="We renew with ABC from now on.") == 1
+    assert await learned() == 1  # nothing was read: its own words
+
+
+async def test_a_chat_about_prima_keeps_only_what_the_person_said(client, llm):
+    o = await office(client)
+    agent = await new_agent(client, o, "Aina")
+
+    async def read_by_the_memory(*tools: str) -> str:
+        async with SessionLocal() as db:
+            a = await db.get(Agent, agent["id"])
+            who = await db.scalar(select(User.id))
+            s = ChatSession(workspace_id=a.workspace_id, agent_id=a.id, user_id=who)
+            db.add(s)
+            await db.flush()
+            runtime._add(
+                db, a, "user", session_id=s.id, content="Which licences end? We use ABC now."
+            )
+            await db.flush()
+            for i, name in enumerate(tools):
+                runtime._add(
+                    db, a, "tool", session_id=s.id, content="x", tool_call_id=f"c{i}", name=name
+                )
+                await db.flush()
+            runtime._add(db, a, "assistant", session_id=s.id, content="Six end on 31 December.")
+            await db.commit()
+            last = await db.scalar(
+                select(AgentMessage.id)
+                .where(AgentMessage.session_id == s.id)
+                .order_by(AgentMessage.id.desc())
+            )
+        llm.say('{"facts": []}')
+        async with SessionLocal() as db:
+            assert await learn.learn_from_chat(db, last) is not None
+        return llm.requests[-1]["messages"][-1]["content"]
+
+    read = await read_by_the_memory("prima_find", "prima_read")
+    assert "We use ABC now" in read and "Six end" not in read
+    read = await read_by_the_memory("read_file")
+    assert "We use ABC now" in read and "Six end" in read
 
 
 def test_what_the_office_knew_already_is_not_learned_again():
