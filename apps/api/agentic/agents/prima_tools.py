@@ -127,6 +127,17 @@ async def _companies(ctx: ToolContext) -> dict[str, str]:
     return {ids[b]: name for b, name in rows if b in ids}
 
 
+def _with_ids(v: Any, ids: dict[str, str], key: str = "") -> Any:
+    """What is sent to Prima with a company's id where the AI wrote its name, as it reads them."""
+    if isinstance(v, dict):
+        return {k: _with_ids(x, ids, str(k)) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_with_ids(x, ids, key) for x in v]
+    if isinstance(v, str) and re.search(r"(company|entity|owner|employer)(ids?)?$", key, re.I):
+        return ids.get(v.strip().lower(), v)
+    return v
+
+
 def _nowhere(method: str, path: str) -> str:
     """What to say about an address Prima does not have ("" when it has it)."""
     if routes.match(method, path):
@@ -290,6 +301,7 @@ async def _read(ctx: ToolContext, args: dict[str, Any]) -> str:
     if ans.status >= 400:
         return _said("GET", path, ans, _shown(ans, {}), note)
     look["search"] = ", ".join(x for x in (look["search"], rest) if x)
+    note = "; ".join(x for x in (note, routes.SAYS.get(path, "")) if x)
     look["names"] = await _companies(ctx)
     try:  # a page can be a million letters: not on the event loop
         text = await asyncio.to_thread(_shown, ans, look)
@@ -329,7 +341,8 @@ async def _record(ctx: ToolContext, args: dict[str, Any]) -> str:
     ask = await _asker(ctx)
     if isinstance(ask, str):
         return ask
-    raw = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
+    ids = {name.lower(): i for i, name in (await _companies(ctx)).items()}
+    raw = json.dumps(_with_ids(body, ids), ensure_ascii=False, separators=(",", ":")).encode()
     try:
         ans = await ask(path, "", "POST", raw)
     except PrimaError as e:

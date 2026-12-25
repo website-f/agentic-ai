@@ -52,11 +52,77 @@ def test_the_first_look_says_how_many_there_really_are():
     assert "status: in 175, off 58, left 58" in out
     assert "late: false 250 (in 150; off 50; left 50), true 41 (in 25; left 8; off 8)" in out
     assert "role=guard" in out and out.count("guard") == 1  # said once, not 291 times
-    assert "note" not in out.split("[Short form")[0]  # empty in every row
+    assert out.count("note") == 1 and "\nnever filled in: note\n" in out
     assert "1,u-001,Orang 001 bin Ujian,Lain Guard Sdn Bhd,in,false,HQ" in out
     assert "<31 rows>" in out  # the days are there to open, not poured out
     assert "… 266 more rows: start=26" in out
     assert "count_by" in out  # and how to ask about all of them
+
+
+def test_the_first_look_names_the_biggest_groups():
+    """Live, 25 Dec 2026: "the five companies with the most office staff" was counted by eye in
+    the first 25 rows of 244 (PWVSB 23; it has 53)."""
+    size = [53, 51, 7, 6, 5, *[4] * 7, *[3] * 12, *[2] * 14]
+    names = ["PWVSB (pwvsb)", "Goodwill (goodwill)", *(f"Firma {i} (co-f{i})" for i in range(36))]
+    of = [c for c, n in zip(names, size, strict=False) for _ in range(n)]
+    rows = [
+        {
+            "id": f"u-{i:03}",
+            "name": f"Orang {i:03}",
+            "companyIds": [c] if i % 40 else [],
+            "since": f"2026-{1 + i % 12:02}-{1 + i % 5:02}",
+            "phone": f"01{i % 30}",
+        }
+        for i, c in enumerate(of, 1)
+    ]
+    out = brief({"people": rows})
+    many = next(x for x in out.split("\n") if x.startswith("how many: "))
+    assert many.startswith("how many: companyIds (the most of 38): PWVSB 52, Goodwill 50, Firma 0 ")
+    assert "none 5" in many  # who has no company, said too
+    assert "since" not in many and "phone" not in many and "name" not in many  # dates, numbers
+    assert "companyIds,rows\nPWVSB (pwvsb),52\n" in brief({"people": rows}, count_by="companyIds")
+
+
+def test_what_is_never_filled_in_is_said_not_shown():
+    """Live, 25 Dec 2026: 625 papers without a number, stage or date went out as 625 empty rows,
+    and the answer was "no foreign worker papers need action"."""
+    none = {"number": None, "stage": None, "daysLeft": None}
+    rows = [{"paper": "PASSPORT", **none} for _ in range(625)]
+    for asked, what in (
+        ({"search": "stage!=completed", "fields": "number,daysLeft"}, "number, daysLeft"),
+        ({"search": "stage=due", "count_by": "paper"}, "stage"),
+        ({"search": "daysLeft<=30", "fields": "paper"}, "daysLeft"),
+    ):
+        with pytest.raises(NoSuch, match=rf"^{what}: not filled in for any of the 625 rows, so"):
+            brief({"items": rows}, **asked)
+    # Another list on the page has it: that one answers.
+    page = {
+        "items": rows,
+        "longMc": [{"name": "Ali", "daysLeft": 3}, {"name": "Abu", "daysLeft": 90}],
+    }
+    assert "Ali" in brief(page, search="daysLeft<=30")
+    # A flag that nobody has is a "no", not something unknown.
+    flags = [{"name": f"Orang {i}", "escalatedTo": None} for i in range(20)]
+    assert "0 match" in brief({"rows": flags}, search="escalatedTo=boss")
+    for i in (4, 300):
+        rows[i]["daysLeft"] = i
+    out = brief({"items": rows}, fields="number,daysLeft", sort="daysLeft")
+    assert (
+        "623 of these rows have nothing in these fields; the others:\n#,daysLeft\n5,4\n301,300"
+        in out
+    )
+    assert "\nnever filled in: number\n" in out and len(out) < 300
+
+
+def test_a_field_with_the_name_of_its_list_in_front():
+    page = {
+        "licences": [{"type": "KDN" if i % 3 else "MOF", "status": "DUE"} for i in range(30)],
+        "alignment": {"feeds": [{"state": "ok"}, {"state": "late"}]},
+    }
+    assert "KDN,20" in brief(page, count_by="licences.type")
+    assert "KDN,20" in brief(page, count_by="licences.type", search="licences.status=due")
+    assert "late,1" in brief(page, count_by="alignment.feeds.state")
+    assert "late,1" in brief(page, count_by="feeds.state")
 
 
 def test_a_short_answer_is_sent_as_it_is():
@@ -714,7 +780,22 @@ async def test_companies_are_read_by_name(asked, monkeypatch):
 
     monkeypatch.setattr(prima, "call", call)
     out = await _read(path="api/org/chart", count_by="companyIds")
-    assert "Merdeka Network Sdn Bhd (merdeka),6" in out
+    assert "\nMerdeka Network Sdn Bhd,6\n" in out  # the code is not for people
+    for said in ("companyIds=merdeka", "merdeka network", "companyIds=Merdeka Network Sdn Bhd"):
+        assert "Orang 5" in await _read(path="api/org/chart", search=said, fields="name")
+
+
+async def test_a_company_named_in_a_record_goes_as_its_id(asked, monkeypatch):
+    sent = []
+
+    async def call(db, **kw):
+        sent.append(kw["body"].decode())
+        return prima.Answer(200, "application/json", b"{}")
+
+    monkeypatch.setattr(prima, "call", call)
+    body = {"companyId": "merdeka network sdn bhd", "note": "Merdeka Network Sdn Bhd", "days": 2}
+    await TOOLS["prima_record"].handler(CTX, {"path": "api/leave", "body": body, "why": "x"})
+    assert sent == ['{"companyId":"merdeka","note":"Merdeka Network Sdn Bhd","days":2}']
 
 
 def test_what_a_page_holds_goes_with_its_address():

@@ -377,6 +377,13 @@ def holds(path: str, query: str, room: int = 200) -> str:
     return text if len(text) <= room else text[:room].rsplit(",", 1)[0] + ", …"
 
 
+# Said with a page that is easily taken for another one: the licences due were counted here, and
+# the two types that are not among the four were left out (live, 25 Dec 2026).
+SAYS = {
+    "api/compliance": "only the 4 licences every company must have; every licence there is, of "
+    "all types: api/renewals",
+}
+
 # The question is about all of them: "staf ikut syarikat", "which company has the most ...".
 _OVER_ALL = re.compile(
     r"\b(per|by|each|every|all|which|most|biggest|largest|top|ikut|setiap|semua|mana|paling|terbesar"
@@ -397,6 +404,7 @@ def hint(query: str) -> str:
     for r in rows[:3]:
         path, takes = str(r["path"]), r.get("query")
         about = [f"query: {', '.join(map(str, takes))}"] if takes else []  # type: ignore[call-overload]
+        about += [SAYS[path]] if path in SAYS else []
         if has := holds(path, query):
             about.append(f"holds {has}")
         said.append(path + (f" ({'; '.join(about)})" if about else ""))
