@@ -223,6 +223,9 @@ async def decide(
     episodes = (ep_task if mode == "task" else ep_chat) if episodes_on else 0
     if mode == "task" and intent != SMALLTALK:
         facts, pages = max(facts, 4), max(pages, 2)  # work always gets a base of both
+    # P217: "What is waiting for my approval?" and "a report on the expiring licences" are about
+    # live data too, though no word of the rules says so: they name what a page of Prima holds.
+    live = intent in (DATA, LOOKUP) or (intent in (GENERAL, WRITE) and prima and _named(query))
     return Route(
         intent,
         mode,
@@ -232,16 +235,29 @@ async def decide(
         history=history,
         library=library,
         lessons=intent != SMALLTALK,
-        prima_hint=prima and intent in (DATA, LOOKUP),
+        prima_hint=prima and live,
         max_chars=MAX_CHARS.get(intent, DEFAULT_MAX_CHARS),
         why=tuple(why),
     )
 
 
 PRIMA_HINT = (
-    "Live office data (staff, attendance, leave, payroll, claims, stock) is in Prima: look it "
-    "up with prima_find and prima_read; memory may be out of date for numbers like these."
+    "Live office data (staff, companies, licences, attendance, leave, payroll, claims, stock) is "
+    "in Prima: look it up with prima_read; memory and the library may be out of date for it."
 )
+
+
+def _named(query: str) -> str:
+    from ..prima import routes  # late: read only when a question is about live data
+
+    return routes.hint(query)
+
+
+def prima_hint(query: str) -> str:
+    """The hint with the pages that most likely answer this question (P217): one step less to
+    find them, and no address made up."""
+    pages = _named(query)
+    return f"{PRIMA_HINT} For this question: {pages}." if pages else PRIMA_HINT
 
 
 def fit(sections: list[tuple[str, list[str]]], max_chars: int) -> list[tuple[str, list[str]]]:

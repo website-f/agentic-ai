@@ -894,6 +894,22 @@ async def _resolve_calls(
             )
             await db.commit()
             continue
+        if decision.effect == "ask" and name == "prima_record":
+            from .prima_tools import wrong_record  # late: it imports the tools
+
+            if wrong := await wrong_record(ctx, args):
+                # P217: nobody is asked to approve what Prima cannot take.
+                _add(
+                    db,
+                    agent,
+                    "tool",
+                    task_id=task.id,
+                    content=wrong,
+                    tool_call_id=call_id,
+                    name=name,
+                )
+                await db.commit()
+                continue
         if decision.effect == "ask":
             reason = str(args.get("why") or args.get("reason") or "")
             shown = args
@@ -1616,7 +1632,14 @@ async def _run_task_step(task_id: str) -> StepResult:
                     agent_id=agent.id,
                     task_id=task.id,
                 )
-                messages += context.render(history, window, to_openai, pinned_first=True)
+                messages += context.render(
+                    history,
+                    window,
+                    to_openai,
+                    pinned_first=True,
+                    # P217: not stored: a task can go on for days.
+                    extra={history[0].id: work_fit.today_note(ws.timezone)},
+                )
             with timing.step("tools"):
                 # P217: the tools this task needs (the others: open_tools). P97: short
                 # non-browser tools mid-browsing.
@@ -1701,6 +1724,7 @@ async def _run_task_step(task_id: str) -> StepResult:
                 if pending:
                     return pending
                 continue
+            reply.content = deliverable.own_links(reply.content)
             _add(
                 db,
                 agent,
@@ -2840,9 +2864,9 @@ async def _chat_turn(
                 )
         if noted is not None:  # the lesson just taught is in this very answer
             taught = await brain_lessons.block_for_chat(db, agent, query)
-        block = "\n\n".join(b for b in (who, block, taught, fits, no_browser) if b)
+        today = work_fit.today_note(ws.timezone, text)
         note = lang_notes.turn_note(voice, text)
-        block = f"{block}\n\n{note}" if block else note
+        block = "\n\n".join(b for b in (who, block, taught, fits, no_browser, today, note) if b)
     except BaseException:
         _cancel(recall_job, gate_job, prompt_job)
         raise
@@ -2961,6 +2985,7 @@ async def _chat_turn(
         finally:
             await _thinking_off(thinking, agent)
         if not reply.tool_calls and (reply.content or "").strip():
+            reply.content = deliverable.own_links(reply.content)
             if want:
                 # P177a: the file or table asked for is in the answer, or linked from what the
                 # tools made, or the agent is sent back once to make it.
@@ -3108,8 +3133,9 @@ async def chat_once(db: AsyncSession, agent: Agent, convo: list[dict[str, Any]])
     if st.over:
         return OnceReply(over_budget_reply(st), "", 0, 0, [])
     block, _, _ = await recall_block(db, agent, turns[-1]["content"], ws.timezone)
-    if block:
-        turns[-1] = {"role": "user", "content": f"{turns[-1]['content']}\n\n{block}"}
+    asked = turns[-1]["content"]
+    block = "\n\n".join(b for b in (asked, block, work_fit.today_note(ws.timezone, asked)) if b)
+    turns[-1] = {"role": "user", "content": block}
     prompt = await system_prompt(db, agent, "chat", await core_memory.snapshot(db, agent))
     messages: list[dict[str, Any]] = [{"role": "system", "content": prompt}, *turns]
     ctx = ToolContext(db=db, agent=agent, workspace=ws, task=None)
@@ -3136,7 +3162,8 @@ async def chat_once(db: AsyncSession, agent: Agent, convo: list[dict[str, Any]])
         c_tokens += reply.usage.completion
         model = reply.model
         if not reply.tool_calls:
-            return OnceReply(reply.content, model, p_tokens, c_tokens, used)
+            said = deliverable.own_links(reply.content)
+            return OnceReply(said, model, p_tokens, c_tokens, used)
         messages.append(
             {"role": "assistant", "content": reply.content or None, "tool_calls": reply.tool_calls}
         )

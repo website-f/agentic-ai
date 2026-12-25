@@ -343,7 +343,8 @@ def render(
     extra: dict[int, str] | None = None,
 ) -> list[dict[str, Any]]:
     """The messages to send, after the checkpoint and the prune point. `extra` appends text to
-    given messages for this call only (chat's recalled memory rides on the newest turn)."""
+    given messages for this call only (chat's recalled memory rides on the newest turn, a
+    task's date on its first)."""
     head = history[:1] if pinned_first else []
     body = [m for m in history[len(head) :] if m.id > window.summary_upto]
     # The newest copy of a repeated result stays; older identical copies point to it.
@@ -373,6 +374,8 @@ def render(
         d = to_openai(m)
         if window.summary:
             d["content"] = f"{d.get('content') or ''}\n\n{CHECKPOINT}{window.summary}"
+        if extra and m.id in extra:
+            d["content"] = f"{d.get('content') or ''}\n\n{extra[m.id]}"
         out.append(d)
     lead = bool(window.summary) and not head
     for m in body:

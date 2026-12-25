@@ -32,6 +32,8 @@ def _params(sig: str) -> dict[str, object]:
     q = re.findall(r"@Query\('([^']+)'\)", sig)
     if q:
         out["query"] = q
+    elif "@Query()" in sig:  # the action reads them all itself
+        out["query"] = ["any"]
     p = re.findall(r"@Param\('([^']+)'\)", sig)
     if p:
         out["params"] = p
@@ -128,7 +130,8 @@ _WORD = re.compile(r"[a-z0-9]+")
 # menu search (apps/prima/apps/web/src/nav-words.ts) was the checklist: before this, 201 of its
 # 269 everyday words ("cuti", "uniform", "resign") found nothing here, so the AI gave up.
 _CALLED = {
-    "leave": "cuti, mc, sakit, time off, day off",
+    "leave": "cuti, mc, sakit, time off, day off, staff on leave, staff are on leave, staf yang "
+    "cuti, staf cuti",
     "attendance": "kehadiran, hadir, thumbprint, cap jari, punch card, punch",
     "clock in": "punch, punch in, masuk kerja, clock in",
     "clock out": "punch out, balik kerja, clock out",
@@ -168,6 +171,7 @@ _CALLED = {
     "requests": "permohonan, polis, police, baiki, repair, pembaikan, maintenance, "
     "penyelenggaraan, bekalan pejabat, office supplies, stationery, alat tulis, seragam",
     "purchasing requests": "pembelian, purchase, beli, buy, pembekal, supplier, stor, store",
+    "purchasing": "purchase request, permohonan pembelian",
     "it act": "pembelian it",
     "items": "seragam, barang, peralatan, equipment, kit, warranty, waranti, jaket kalis peluru, "
     "bulletproof",
@@ -187,6 +191,7 @@ _CALLED = {
     "contracts": "kontrak, agreement, perjanjian",
     "clients": "pelanggan, klien, customer",
     "quotations": "sebut harga, sebutharga, quote, harga",
+    "commercial": "quotation, sebut harga, sebutharga, quote",
     "tender": "tenders, bid",
     "renewals": "lesen, licence, license, expiry, expiring, expired, tamat, pembaharuan, renew, "
     "insurans",
@@ -199,11 +204,19 @@ _CALLED = {
     "memos": "memo, pekeliling, notis, notice, circular",
     "reports": "laporan",
     "work": "kerja, tugasan, task",
+    "work summary": "overdue work, overdue task, work overdue, task overdue, kerja tertunggak, "
+    "tugasan tertunggak, kerja lewat, tugasan lewat",
     "kpi": "prestasi",
     "offices": "pejabat, kunci, keys, lost and found, barang hilang",
     "branches": "cawangan",
     "companies": "syarikat",
-    "org chart": "carta organisasi",
+    "org chart": "staff, staf, employee, kakitangan, pekerja, carta organisasi, report to, reports "
+    "to, report kepada, reporting line, lapor kepada, melapor kepada, penyelia, supervisor, "
+    "atasan, bos, boss, ketua jabatan, ketua unit, hod, head of department, staff under, staff are "
+    "under, people under, people are under, who is under, staf di bawah, kakitangan di bawah, "
+    "orang di bawah, siapa di bawah, bawahan, anak buah, subordinate, direct report",
+    "staff clock": "lewat, late, clocked in, not clocked in, signed in, belum masuk",
+    "alerts mine": "my approval, my approvals, kelulusan saya, my to do, notifications, notifikasi",
     "finance": "bayaran, payment, invois, e invoice, e invois, bajet, budget, bank, sst",
     "fwm cost": "kos, levi, levy",
     "finance requests": "permohonan bayaran",
@@ -245,21 +258,27 @@ def _said() -> dict[tuple[str, ...], list[frozenset[str]]]:
     return out
 
 
+@cache
+def _things() -> frozenset[frozenset[str]]:
+    return frozenset(frozenset(_one(w) for w in called.split()) for called in _CALLED)
+
+
 def _meant(query: str) -> list[list[frozenset[str]]]:
-    """Each thing the query names, as the word sets that would answer it. The longest phrase
-    first: "gaji pengawal" is guard pay, not pay and guards."""
+    """Each thing the query names (once, however often), as the word sets that would answer it.
+    The longest phrase first: "gaji pengawal" is guard pay, not pay and guards."""
     words, said, out, i = _WORD.findall(query.lower()), _said(), [], 0
     ones = [_one(w) for w in words]
     while i < len(ones):
-        for n in (3, 2, 1):
+        for n in (4, 3, 2, 1):
             if (called := said.get(tuple(ones[i : i + n]))) and len(ones) >= i + n:
-                out.append([*called, frozenset(ones[i : i + n])])
+                ways = [*called, frozenset(ones[i : i + n])]
                 i += n
                 break
         else:
-            if len(words[i]) > 1 and words[i] not in _EMPTY:
-                out.append([frozenset([ones[i]])])
+            ways = [frozenset([ones[i]])] if len(words[i]) > 1 and words[i] not in _EMPTY else []
             i += 1
+        if ways and ways not in out:
+            out.append(ways)
     out = [ways for ways in out if len(out) == 1 or not ways[0] <= _DOING] or out
     return out
 
@@ -285,13 +304,19 @@ def find(query: str, method: str = "", limit: int = 12) -> list[dict[str, object
     """The catalog rows that best match what `query` asks for."""
     meant = _meant(query)
     doing = bool(_DOING & set(_WORD.findall(query.lower())))
+    # In a whole question the things it names lead; its other words ("nearest", "type") count half.
+    named = [len(ways) > 1 or ways[0] in _things() for ways in meant]
+    loud = [1.0 if n or not any(named) else 0.5 for n in named]
     scored = []
     for row, head, doc in _index():
         if method and row["method"] != method.upper():
             continue
         # What the action is (its path and name) counts most, its description less, a part-word
         # least. staffPay reads as "staff pay".
-        score = sum(max(_fits(way, head, doc) for way in ways) for ways in meant)
+        score = sum(
+            w * max(_fits(way, head, doc) for way in ways)
+            for w, ways in zip(loud, meant, strict=True)
+        )
         if score or not meant:
             scored.append((score + 0.4 * ((row["method"] == "POST") == doing), row))
     # Equal scores: the most direct action (the fewest parts, then the shortest path) first.
@@ -299,6 +324,40 @@ def find(query: str, method: str = "", limit: int = 12) -> list[dict[str, object
         key=lambda x: (-x[0], str(x[1]["path"]).count("/"), len(str(x[1]["path"])), str(x[1]))
     )
     return [r for _, r in scored[:limit]]
+
+
+def match(method: str, path: str) -> dict[str, object] | None:
+    """The action an address is ("api/people/pr-1/docs" is api/people/:id/docs), if there is one:
+    the one with the most of its parts written as they are."""
+    parts = path.strip("/").split("/")
+    fits = []
+    for row in catalog():
+        asked = str(row["path"]).split("/")
+        if row["method"] == method and len(asked) == len(parts):
+            same = [a == p for a, p in zip(asked, parts, strict=True)]
+            if all(s or a.startswith(":") for s, a in zip(same, asked, strict=True)):
+                fits.append((sum(same), row))
+    return max(fits, key=lambda x: x[0])[1] if fits else None
+
+
+def near(path: str, method: str) -> str:
+    """The actions a wrong address may have meant ("api/licences" -> api/compliance), or that
+    stand beside one that is switched off."""
+    rows = find(re.sub(r"[^A-Za-z0-9]+", " ", path.removeprefix("api/")), method, 8)
+    others = [p for r in rows if not (p := str(r["path"])).startswith(path)]
+    return ", ".join(others[:4])
+
+
+def hint(query: str) -> str:
+    """The pages of Prima that most likely answer this question, to read without looking first."""
+    if not any(len(ways) > 1 or ways[0] in _things() for ways in _meant(query)):
+        return ""
+    rows = find(query, "GET", 3)
+    said = (
+        str(r["path"]) + (f" (query: {', '.join(map(str, q))})" if (q := r.get("query")) else "")
+        for r in rows
+    )
+    return "; ".join(said)
 
 
 if __name__ == "__main__":

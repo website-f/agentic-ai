@@ -183,7 +183,15 @@ async def recall_block(
         )
     rows = {e.id: e for e, _ in ep_pairs}
     ep_hits = episodes.own_first([h for h in ep_hits if h.id in rows])
-    library, _ = await auto_section(db, agent, query, qvec, used=used) if r.library else ([], 0)
+    # P217: how many, how much, who is off: mostly the answer is a page of Prima, named in the
+    # hint. The Library's best excerpt is enough beside it; three cost a third of every step.
+    hint = [route.prima_hint(query)] if r.prima_hint else []
+    in_prima = r.intent == route.DATA and hint and hint[0] != route.PRIMA_HINT
+    library, _ = (
+        await auto_section(db, agent, query, qvec, used=used, passages=1 if in_prima else 3)
+        if r.library
+        else ([], 0)
+    )
     sections = route.fit(
         [
             (FACTS, [_fact_line(h, tz) for h in fact_hits]),
@@ -209,7 +217,6 @@ async def recall_block(
             # but not listed to whoever is chatting.
             if not h.meta.get("private") or agent.owner_user_id
         ]
-    hint = [route.PRIMA_HINT] if r.prima_hint else []
     items = (
         [feedback.item("fact", h) for h in fact_hits]
         + [feedback.item("page", h) for h in page_hits]

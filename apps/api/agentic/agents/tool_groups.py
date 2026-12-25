@@ -374,9 +374,25 @@ def name_of(schema: dict[str, Any]) -> str:
     return str((schema.get("function") or {}).get("name") or "")
 
 
+# P217: "who do they report to", "mereka report kepada siapa": about people, not about a report
+# (it brought the monthly management report's steps, the report tools and the finance tools).
+_LINE = re.compile(
+    r"\b(?:who|siapa|they|he|she|i|we|mereka|dia|dorang|saya|kami)\s+(?:\w+\s+){0,1}?"
+    r"reports?\s+(?:directly\s+|terus\s+)?(?:to|kepada)\b"
+    r"|\breports?\s+(?:directly\s+|terus\s+)?(?:to|kepada)(?=\s+(?:who|whom|siapa)\b|\s*(?:[?.,]|$))"
+    r"|\breporting\s+lines?\b",
+    re.IGNORECASE,
+)
+
+
+def about(text: str) -> str:
+    """A request's words without the ones that would be taken for something else."""
+    return _LINE.sub("supervisor", text or "")
+
+
 def groups_for(text: str) -> list[str]:
     """The groups a request's own words ask for."""
-    text = (text or "")[:4000]
+    text = about((text or "")[:4000])
     return [k for k, g in GROUPS.items() if g.words.search(text)]
 
 

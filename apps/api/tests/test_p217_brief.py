@@ -2,6 +2,7 @@
 15,000 letters of a page: three of 291 people. Now it knows how many rows there are, and what it
 asks about them is worked out over all of them."""
 
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -68,9 +69,10 @@ def test_counting_looks_at_every_row():
     out = brief(staff(), search="late=true", count_by="company", fields="pay, name")
     assert "41 match 'late=true'" in out
     head, *lines, last = out.split("\n")[1:]
-    assert head == "person.company,rows,total totals.pay"  # a name is not added up
+    # Beside how the rows divide by their status; a name is not added up.
+    assert head == "person.company,rows,status,total totals.pay"
     assert sum(int(x.split(",")[1]) for x in lines) == 41
-    assert last == "ALL,41,41020.50"
+    assert last == "ALL,41,in 25; left 8; off 8,41020.50"
     # A field that holds a list counts each value in it.
     rows = [{"id": i, "teams": ["a", "b"] if i % 2 else ["a"]} for i in range(10)]
     assert brief(rows, count_by="teams").split("\n")[1:] == ["teams,rows", "a,10", "b,5", "ALL,10"]
@@ -104,7 +106,7 @@ def test_a_search_looks_at_every_row(search, found):
         return
     out = brief(page, search=search, count_by="role")
     if found:
-        assert f"rows: 291 rows, {found} match" in out and out.endswith(f"ALL,{found}")
+        assert f"rows: 291 rows, {found} match" in out and f"\nALL,{found}" in out
     else:
         assert out == f"rows: 291 rows, 0 match {search!r}"
 
@@ -188,7 +190,7 @@ async def test_through_the_tool(monkeypatch):
         db=None,
         person="us_1",
         task=None,
-        workspace=SimpleNamespace(id="ws_1"),
+        workspace=OFFICE,
         agent=SimpleNamespace(name="Chief of Staff"),
     )
     answer("api/staff-attendance", staff())
@@ -216,3 +218,416 @@ async def test_through_the_tool(monkeypatch):
     answer("api/leave", {"message": "Only HR runs payroll."}, 403)
     out = await read(ctx, {"path": "api/leave"})
     assert out == 'Error: Prima refused (403): {"message":"Only HR runs payroll."}'
+
+
+def test_what_the_first_look_says_first():
+    """Live, 25 Dec 2026: "in 1, out 1, not in 289" stood behind ten fields of ids and times."""
+    rows = [
+        {"userId": f"u-{i}", "name": f"Orang {i}", "company": COMPANIES[i % 3], "status": "not_in"}
+        for i in range(289)
+    ]
+    for i, status in enumerate(("in", "out")):
+        clock = {"id": f"sc-{i}", "at": f"2026-12-25T0{i}:00", "photo": "9" * 200, "mode": "login"}
+        rows.append({**rows[i], "clock": clock, "status": status})
+    out = brief({"date": "2026-12-25", "rows": rows})
+    many = next(x for x in out.split("\n") if x.startswith("how many: "))
+    assert "status: not_in 289, in 1, out 1" in many and "clock.id" not in many
+    assert many.endswith("clock.mode: none 289, login 2")  # what few have comes after
+    head = next(x for x in out.split("\n") if x.startswith("#,"))
+    assert head == "#,userId,name,company,status"
+    assert "more fields: clock.id, clock.at, clock.photo, clock.mode" in out
+    # A count says how the rows divide: the 291 are not all signed in.
+    out = brief({"rows": rows}, count_by="company")
+    assert out.split("\n")[1:3] == [
+        "company,rows,status",
+        "Maju Security Sdn Bhd,98,not_in 97; in 1",
+    ]
+    assert out.endswith("ALL,291,not_in 289; in 1; out 1")
+    # Every line says it, also where all are the same: 6 people of a company, none of them in,
+    # were 6 signed in to a small model.
+    assert brief({"rows": rows[:6]}, count_by="company").split("\n") == [
+        "rows: 6 rows; by company, 3 different",
+        "company,rows,status",
+        "Eagle Test Sdn Bhd,2,not_in 2",
+        "Lain Guard Sdn Bhd,2,not_in 2",
+        "Maju Security Sdn Bhd,2,not_in 2",
+        "ALL,6,not_in 6",
+    ]
+
+
+def test_the_most_the_latest_and_the_nearest():
+    """Live, 25 Dec 2026: "which three departments have the most overdue work" was read off a list
+    of 194 people beside the departments, and licences were counted by eye, one too many."""
+    rows = [
+        {
+            "id": f"cl-{i}",
+            "amount": f"RM {1000 + i * 37 % 911}.50",
+            "due": f"2027-{1 + i % 12:02}-09",
+        }
+        for i in range(60)
+    ]
+    rows[7]["due"] = None
+    out = brief({"rows": rows}, sort="-amount", fields="id,amount").split("\n")
+    assert out[1] == "#,id,amount" and out[2].endswith("RM 1902.50")
+    assert "RM 1000.50" in brief({"rows": rows}, sort="amount", fields="amount").split("\n")[2]
+    first = brief({"rows": rows}, sort="due", fields="id,due").split("\n")
+    assert first[2].endswith("2027-01-09") and first[-1] == "8,cl-7,"  # without a date: last
+    assert brief({"rows": rows}, sort="due desc", fields="due").split("\n")[2].endswith("-12-09")
+    # A long list in order: no row number to go on from, the next ones by their place.
+    long = brief({"rows": staff()["rows"]}, sort="-userId")
+    assert "\n291,u-291," in long and "more rows: start" not in long
+    assert "\n281,u-281," in brief({"rows": staff()["rows"]}, sort="-userId", start=11)
+    # The list that has every field asked for, not the biggest one that has some of them.
+    page = {
+        "talk": [
+            {"name": f"Orang {i}", "department": f"D{i % 3}", "reasons": "x" * 90}
+            for i in range(90)
+        ],
+        "departments": [{"department": f"D{i}", "overdue": i * 10} for i in range(4)],
+    }
+    out = brief(page, count_by="department", fields="overdue")
+    assert out.split("\n")[1:3] == ["department,rows,total overdue", "D3,1,30"]  # biggest first
+    assert brief(page, fields="department,overdue", sort="-overdue").split("\n")[2] == "4,D3,30"
+    # Rows shown with a few fields say how many there are of each: nobody counts by eye.
+    out = brief(staff(40), fields="name,status").split("\n")
+    assert out[1] == "how many: status: in 24, off 8, left 8"
+    # And how they stand, asked or not: 35 good licences in order of date were "expiring".
+    assert "how many: status: in 175, off 58, left 58" in brief(staff(), fields="name")
+    out = brief(staff(), search="status=off", sort="-userId", fields="userId", limit=2)
+    assert out == (
+        "rows: 291 rows, 58 match 'status=off', the first 2 of 58\n#,userId\n288,u-288\n283,u-283"
+    )
+
+
+def test_a_list_of_values_is_any_of_them_and_none_says_what_there_is():
+    """Live, 25 Dec 2026: {"status": "due,overdue"} was read as both at once, nothing fitted, and
+    the board was to be told that no licence was due."""
+    rows = [
+        {"name": f"Lesen {i}", "status": ("ok", "due", "overdue")[i % 3], "type": f"KDN {i % 2}"}
+        for i in range(30)
+    ]
+    for search in (
+        "status=due,overdue",
+        "status=due, overdue",
+        "status=due|overdue",
+        "status=due or overdue",
+        "status=due atau status=overdue",
+        "status!=ok",
+    ):
+        out = brief({"rows": rows}, search=search, count_by="status")
+        assert ", 20 match " in out and "due,10" in out and "overdue,10" in out, search
+    assert ", 10 match " in brief({"rows": rows}, search="status!=due,overdue", fields="name")
+    # A word that is no value of the field is looked for anywhere, as before.
+    assert ", 1 match " in brief({"rows": rows}, search="status=due, lesen 16")
+    # Nothing fits: what the field does hold.
+    assert brief({"rows": rows}, search="status=expired") == (
+        "rows: 30 rows, 0 match 'status=expired'; status here: ok 10, due 10, overdue 10"
+    )
+    out = brief({"rows": rows}, search="status=due,expired", fields="name")
+    assert out.endswith("; status here: ok 10, due 10, overdue 10")
+    assert brief({"rows": rows}, search="zulu") == "rows: 30 rows, 0 match 'zulu'"
+    # The list meant is there, with nothing in it (no claims yet, only the mileage rates).
+    page = {"claims": [], "toCheck": [], "rates": [{"month": "2026-10", "perKm": 0.5}] * 3}
+    with pytest.raises(
+        NoSuch, match="Fields here: month, perKm. Lists with 0 rows here: claims, t"
+    ):
+        brief(page, search="status=pending")
+
+
+def test_names_come_before_codes_and_counts_are_written_out():
+    """Live, 25 Dec 2026: a report on the licences that are due listed "co-jw-protection" for the
+    company, and its table by type added up to 24 of 22: counted by eye."""
+    types = ("KDN_LICENCE", "SSM_ANNUAL_RETURN", "INSURANCE")
+    rows = [
+        {
+            "licence": {"id": f"lic-{i:030}", "companyId": f"co-syarikat-{i}", "type": types[i % 3]}
+            | {"expiresOn": f"2027-01-{1 + i:02}", "notes": "x" * 150, "reference": f"0226{i:040}"},
+            "companyName": f"Syarikat Ujian Nombor {i} Sdn Bhd",
+            "person": {"id": f"u-off-{i}", "name": f"Orang {i} bin Ujian"},
+            "history": "y" * 300,
+            "status": "due",
+        }
+        for i in range(22)
+    ]
+    out = brief({"rows": rows}, search="status=due")
+    assert "how many: licence.type: KDN_LICENCE 8, SSM_ANNUAL_RETURN 7, INSURANCE 7" in out
+    head = next(x for x in out.split("\n") if x.startswith("#,"))
+    assert "companyName" in head and "person.name" in head and "licence.type" in head
+    assert "companyId" not in head and "person.id" not in head  # still there to ask for
+    more = next(x for x in out.split("\n") if x.startswith("more fields: "))
+    assert "licence.companyId" in more and "person.id" in more
+    assert "co-syarikat-3" in brief({"rows": rows}, fields="companyId", limit=5)
+    # A few rows need no counting.
+    assert "how many" not in brief({"rows": rows[:9]})
+
+
+def test_a_field_named_nearly_right():
+    rows = [
+        {"licence": {"type": "KDN" if i % 3 else "SSM", "expiresOn": None}, "status": "DUE"}
+        for i in range(40)
+    ]
+    assert "KDN,26" in brief({"rows": rows}, count_by="license_type")
+    assert "KDN,26" in brief({"rows": rows}, count_by="Licence type")
+    # A field that is not there does not stop a count.
+    assert "KDN,26" in brief({"rows": rows}, count_by="license_type", fields="expiry_date")
+    with pytest.raises(NoSuch):
+        brief({"rows": rows}, count_by="agency")
+
+
+def test_an_id_is_shown_with_its_name():
+    people = [
+        {"id": f"u-off-{i}", "name": f"Orang {i}", "managerId": "u-off-1" if i > 1 else None}
+        | {"companyIds": ["co-eagle-999" if i < 4 else "co-maju"]}
+        for i in range(1, 60)
+    ]
+    out = brief({"people": people}, search="company=Eagle 999 Sdn Bhd", fields="name,managerId")
+    assert out.split("\n")[0] == "people: 59 rows, 3 match 'company=Eagle 999 Sdn Bhd'"
+    assert "2,Orang 2,Orang 1 (u-off-1)" in out
+    assert "58 match" in brief({"people": people}, search="managerId=Orang 1", count_by="name")
+    assert '"id":"u-off-1"' in brief({"people": people}, part="people.1")
+    # A company's name without what kind of company it is, in words too.
+    assert ", 3 match" in brief({"people": people}, search="eagle 999 sdn. bhd.", count_by="name")
+
+
+@pytest.fixture
+def asked(monkeypatch):
+    """Prima with two companies, and what it was asked for."""
+    import json
+    from urllib.parse import parse_qs
+
+    seen: list[str] = []
+    me = {
+        "companies": [
+            {"id": "co-eagle-999", "name": "Eagle 999 Sdn Bhd"},
+            {"id": "co-arrow-shield-security-services", "name": "Arrow Shield Security Sdn Bhd"},
+            {"id": "co-megajaya", "name": "Mega Jaya Security Sdn Bhd"},
+            {"id": "co-megaforce", "name": "Mega Force Sdn Bhd"},
+        ]
+    }
+    people = {"aina": [("pr-1", "Aina binti Ali"), ("pr-2", "Aina binti Abu")]}
+
+    async def call(db, *, path, query, method, **kw):
+        seen.append(f"{path}?{query}" if query else path)
+        if not prima._PATH.match(path):
+            raise prima.PrimaError(400, "That is not a Prima address.")
+        value: object = {"message": f"Cannot {method} /{path}"}
+        status = 404
+        if path == "api/me":
+            value, status = me, 200
+        elif path == "api/find":
+            q = parse_qs(query)["q"][0].lower()
+            hits = [
+                {"kind": "person", "id": i, "title": n, "detail": "Mega Jaya"}
+                for i, n in people["aina"]
+                if q in n.lower()
+            ]
+            value, status = {"q": q, "hits": hits}, 200
+        elif path in ("api/companies/co-eagle-999/people", "api/people/pr-2/docs"):
+            value, status = [{"name": "Siti", "status": "active"}], 200
+        elif path.startswith("api/companies/"):
+            value, status = {"message": "Not allowed: view for this company."}, 403
+        elif path == "api/staff-clock":
+            value, status = staff(), 200
+        elif path == "api/staff-directory":
+            value, status = {"message": "The staff directory is not switched on."}, 503
+        return prima.Answer(status, "application/json", json.dumps(value).encode())
+
+    monkeypatch.setattr(prima, "call", call)
+    monkeypatch.setattr(prima, "enabled", lambda ws=None: True)
+    return seen
+
+
+OFFICE = SimpleNamespace(id="ws_1", timezone="Asia/Kuala_Lumpur")
+CTX = SimpleNamespace(
+    db=None, person="us_1", task=None, workspace=OFFICE,
+    agent=SimpleNamespace(name="Chief of Staff"),
+)  # fmt: skip
+
+
+async def _read(**args) -> str:
+    return await TOOLS["prima_read"].handler(CTX, args)
+
+
+async def test_a_name_will_do_where_prima_wants_an_id(asked):
+    """Live, 25 Dec 2026: "api/companies/Eagle 999 Sdn Bhd/people" ended in "that is not a Prima
+    address", and the AI told the person it could not see the company."""
+    right = "Prima GET api/companies/co-eagle-999/people (200"
+    for name in ("Eagle 999 Sdn Bhd", "eagle-999", "Eagle%20999", "EAGLE 999 SDN. BHD."):
+        out = await _read(path=f"api/companies/{name}/people")
+        assert out.startswith(f"{right}; Eagle 999 Sdn Bhd is co-eagle-999):"), out
+    assert (await _read(path="api/companies/co-eagle-999/people")).startswith(f"{right}):")
+    # More than one: which. None: said. Really refused: Prima's own words.
+    out = await _read(path="api/companies/Mega/people")
+    assert out.startswith("Error:") and "which company? Mega Jaya Security Sdn Bhd = co-meg" in out
+    assert "there is no company 'Zulu' here" in await _read(path="api/companies/Zulu/people")
+    assert "put the company's id or name in place of :id" in (
+        await _read(path="api/companies/:id/people")
+    )
+    out = await _read(path="api/companies/co-megajaya/people")
+    assert out == 'Error: Prima refused (403): {"message":"Not allowed: view for this company."}'
+    # People by Prima's own finder.
+    out = await _read(path="api/people/Aina binti Abu/docs")
+    assert out.startswith("Prima GET api/people/pr-2/docs (200; Aina binti Abu is pr-2):")
+    assert "which person? Aina binti Ali (Mega Jaya) = pr-1; " in (
+        await _read(path="api/people/Aina/docs")
+    )
+
+
+async def test_a_wrong_address_names_the_right_ones(asked):
+    out = await _read(path="api/licences")
+    assert out.startswith("Error: Prima has no GET api/licences. Near it: ")
+    assert "api/compliance" in out and "api/renewals" in out
+    # One that this office has switched off names the pages beside it (live: the AI gave up).
+    out = await _read(path="api/staff-directory")
+    assert out.startswith("Error: Prima refused (503): ") and "not switched on" in out
+    assert "(other pages: " in out and "api/staff-directory" not in out.split("other pages")[1]
+
+
+async def test_filters_prima_does_not_take_are_used_on_its_answer(asked):
+    """Prima leaves out a filter it does not know, and everyone came back as if they fitted it."""
+    out = await _read(path="api/staff-clock", query={"date": "2026-12-25", "status": "off"})
+    assert asked[-1] == "api/staff-clock?date=2026-12-25"  # Prima gets what its action takes
+    assert "rows: 291 rows, 58 match 'status=off'" in out
+    out = await _read(path="GET /api/staff-clock?date=2026-12-25&count_by=status")
+    assert asked[-1] == "api/staff-clock?date=2026-12-25" and out.endswith("ALL,291")
+    out = await _read(path="api/staff-clock", query={"totals.absent": ">2", "status": "all"})
+    assert ", 73 match 'totals.absent>2'" in out
+    for some in ("off,left", ["off", "left"]):
+        assert ", 116 match 'status=off|left'" in (
+            await _read(path="api/staff-clock", query={"status": some})
+        )
+    out = await _read(path="api/staff-clock", search={"status": "left", "late": True})
+    assert "match 'status=left, late=True'" in out
+    # No field is called that: said, never everyone as if they fitted it.
+    out = await _read(path="api/staff-clock", query={"zone": "north"})
+    assert out.startswith("Error: Prima answered, but there is no field 'zone'. Fields here: ")
+    # One record is not searched: it is shown.
+    out = await _read(path="api/me", part="companies.1", search="status=active")
+    assert "(200; one record: nothing to search or count)" in out and "Eagle 999" in out
+    # What other systems call our own ways to ask, and what the short form does by itself.
+    out = await _read(path="api/staff-clock", query={"groupBy": "status", "limit": 5, "top": 3})
+    assert out.endswith("ALL,291") and "by status, 3 different" in out
+    look = {"query": {"sortBy": "-userId", "top": 2}, "fields": "userId"}
+    out = await _read(path="api/staff-clock", **look)
+    assert out.endswith("the first 2 of 291\n#,userId\n291,u-291\n290,u-290")
+    assert "start and limit must be numbers" in await _read(path="api/staff-clock", limit="few")
+    # `start` is a row number, unless it is a day.
+    out = await _read(path="api/staff-clock", query={"start": "290"}, fields="userId")
+    assert out.endswith("290,u-290\n291,u-291")
+    out = await _read(path="api/staff-clock", query={"start": "2026-12-28"})
+    assert "there is no field 'start'" in out
+    # A day in words is a date.
+    await _read(path="api/staff-clock", query={"date": "today"})
+    assert re.fullmatch(r"api/staff-clock\?date=20\d\d-\d\d-\d\d", asked[-1])
+
+
+async def test_nobody_is_asked_to_approve_what_prima_cannot_take(asked):
+    from agentic.agents.prima_tools import wrong_record
+
+    async def wrong(path: str, body: object = None) -> str:
+        return await wrong_record(CTX, {"path": path, "body": body, "why": "x"})  # type: ignore[arg-type]
+
+    assert await wrong("api/claims", {"amount": 12}) == ""
+    assert await wrong("api/companies/co-eagle-999/quotations") == ""
+    assert "Near it: " in await wrong("api/claims/new-one/please")
+    assert await wrong("api/companies/Eagle 999/quotations") == (
+        "Error: use the id in the path: Eagle 999 Sdn Bhd is co-eagle-999 "
+        "(path api/companies/co-eagle-999/quotations)."
+    )
+    assert "JSON object" in await wrong("api/claims", "twelve")
+
+
+async def test_a_question_about_live_data_comes_with_its_pages():
+    from agentic.brain import route
+
+    q = "Lesen syarikat mana yang hampir tamat? Beri bilangan ikut jenis lesen."
+    assert (await route.decide(q, "chat", prima=True)).prima_hint
+    assert "For this question: api/renewals" in route.prima_hint(q)
+    assert "api/compliance" in route.prima_hint(q)
+    assert "api/org/chart" in route.prima_hint("Berapa staf di Eagle 999, report kepada siapa?")
+    assert route.prima_hint("How many lines has this text?") == route.PRIMA_HINT
+    # No word of the rules, but a page of Prima holds it.
+    for q, page in (
+        ("What is waiting for my approval?", "api/alerts/mine"),
+        ("Prepare a report on the expiring licences", "api/renewals"),
+        ("Berapa ramai staf di bawah Zuhana?", "api/org/chart"),
+        ("How many staff do we have?", "api/org/chart"),
+        ("Which three departments have the most overdue work?", "api/work/summary"),
+        ("How many staff are on leave today?", "api/leave"),
+    ):
+        assert (await route.decide(q, "chat", prima=True)).prima_hint, q
+        assert f"For this question: {page}" in route.prima_hint(q), q
+        assert not (await route.decide(q, "chat", prima=False)).prima_hint
+    for q in (
+        "Write a poem about rain",
+        "Improve this sentence please",
+        "How do I apply for leave?",
+    ):
+        assert not (await route.decide(q, "chat", prima=True)).prima_hint, q
+
+
+def test_the_day_is_told_with_every_request():
+    """Nothing told the AI the date. Live, 25 Dec 2026: a small model looked for who had clocked in
+    today on a day in 2027, and for the licences ending "this month" in November."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from agentic.agents.work_fit import today_note
+
+    now = datetime.now(ZoneInfo("Asia/Kuala_Lumpur"))
+    day = f"(Today is {now:%A} {now.day} {now:%B %Y}, {now:%Y-%m-%d}"
+    # The same words all day, so an answer can be used again; the time only for "now".
+    assert today_note("Asia/Kuala_Lumpur", "What is our leave policy?") == f"{day}.)"
+    assert re.fullmatch(
+        re.escape(day) + r", \d\d:\d\d\.\)", today_note("Asia/Kuala_Lumpur", "who is in today?")
+    )
+
+
+@pytest.mark.parametrize(
+    ("text", "report"),
+    [
+        ("Berapa staf di Eagle 999 dan mereka report kepada siapa?", False),
+        ("Who does Aina report to?", False),
+        ("Who reports to Zuhana?", False),
+        ("Prepare the monthly report to management", True),
+        ("Can I send the report to the client?", True),
+        ("write a report to the board about claims", True),
+    ],
+)
+def test_who_someone_reports_to_is_not_a_report(text, report):
+    """It brought the month-end report's steps and five report and finance tools with it."""
+    from agentic.agents.tool_groups import groups_for
+
+    assert ("reports" in groups_for(text)) is report
+
+
+async def test_a_question_prima_answers_comes_with_one_library_excerpt(client, monkeypatch):
+    from agentic.brain import recall
+    from agentic.core.db import SessionLocal
+    from agentic.knowledge import search
+    from agentic.models import Agent
+
+    from .test_agents import new_agent, office
+
+    o = await office(client)
+    a = await new_agent(client, o, "Ops Analyst", dept="Finance")
+    asked: list[int] = []
+
+    async def auto(db, agent, query, qvec, used=None, passages=0):
+        asked.append(passages)
+        return ["From the library: a checklist"], 1
+
+    monkeypatch.setattr(search, "auto_section", auto)
+    monkeypatch.setattr(recall, "_prima_ok", lambda agent: True)
+
+    async def block(query: str) -> str:
+        async with SessionLocal() as db:
+            agent = await db.get(Agent, a["id"])
+            return (await recall.recall_block(db, agent, query, "Asia/Kuala_Lumpur"))[0]
+
+    out = await block("How many staff are on leave today?")
+    assert "For this question: " in out and "api/leave" in out and asked == [1]
+    # How it is done, or a question no page of Prima is named for: as before.
+    await block("How do I apply for leave?")
+    await block("How many lines has this text?")
+    assert asked == [1, 3, 3]

@@ -118,10 +118,12 @@ TOOL_NAMES = frozenset(
     }
 )
 PROMPT_NOTE = (
-    "Prima Secure (the group's operations app: attendance, leave, claims, staff pay, rosters, "
-    "cases, assets, purchasing, tenders...) runs in this office. You can work in it for the "
-    "person who asked you, as them, with their access only: prima_find gives the action for a "
-    "job, prima_read reads, prima_record records (they approve each one first). How a job is done "
+    "Prima Secure (the group's operations app) runs in this office and holds its live records: "
+    "staff and who they report to, companies and their licences, attendance, leave, claims, pay, "
+    "rosters, foreign workers' papers, cases, assets, purchasing, tenders... For who, which, when "
+    "and how many, read Prima, not the library. You work in it for the person who asked you, as "
+    "them, with their access only: prima_find gives the action for a job, prima_read reads, "
+    "prima_record records (they approve each one first). How a job is done "
     "there (which screen, what to fill in, who approves): prima_guide, before any older paper; "
     "then the matching Prima procedure from the library. If Prima refuses, say why; never try "
     "another way round its rules. Prepare and record what the person asks; decisions on pay, "

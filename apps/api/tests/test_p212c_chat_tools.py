@@ -276,3 +276,38 @@ async def test_whose_work_and_what_is_missing_come_with_the_request(client, llm,
             db, agent, uid, [TOOLS["outlook_draft"].schema()], "Email the supplier"
         )
         assert "first line says so" not in linked
+
+
+async def test_the_day_reaches_a_chat_a_task_and_the_api(client, llm, temporal):
+    """P217: nothing told the AI the date. It rides on the request and is not stored, so a task
+    that goes on tomorrow is told tomorrow's."""
+    from agentic.agents import runtime
+    from agentic.models import AgentMessage, ChatSession
+
+    from .test_agents import messages, new_task
+
+    o = await office(client)
+    a = await new_agent(client, o, "Aina")
+    t = await new_task(client, a, "Add the invoices", "Invoices: 1250.50 and 300")
+    llm.call("calc", expression="1250.50 + 300").say("RM 1550.50.")
+    assert (await runtime.run_task_step(t["id"])).state == "done"
+    for sent in llm.requests:
+        assert sent["messages"][1]["content"].count("(Today is ") == 1
+        assert "Today is" not in sent["messages"][0]["content"]  # the part the model keeps
+    assert not any("(Today is " in (m.content or "") for m in await messages(t["id"]))
+
+    me = (await client.get("/api/auth/me")).json()["user"]["id"]
+    async with SessionLocal() as db:
+        agent = await db.get(Agent, a["id"])
+        s = ChatSession(workspace_id=agent.workspace_id, agent_id=agent.id, user_id=me, title="x")
+        db.add(s)
+        await db.commit()
+        llm.requests.clear()
+        llm.say("Seven.")
+        await runtime.chat_turn(db, agent, s, "How many invoices came in this week?")
+        assert llm.requests[-1]["messages"][-1]["content"].count("(Today is ") == 1
+        rows = await db.scalars(select(AgentMessage).where(AgentMessage.session_id == s.id))
+        assert not any("(Today is " in (m.content or "") for m in rows)
+        llm.say("Eight.")
+        await runtime.chat_once(db, agent, [{"role": "user", "content": "And last week?"}])
+        assert llm.requests[-1]["messages"][-1]["content"].count("(Today is ") == 1

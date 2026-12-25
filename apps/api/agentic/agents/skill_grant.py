@@ -132,6 +132,10 @@ def keyword_score(text_words: set[str], name: str, description: str) -> int:
 # strong counts too (a Malay brief against an English description, say).
 KEYWORD_MATCH = 3
 KEYWORD_STRONG = 5
+# P217: a question that a page of Prima answers ("berapa ramai staf di ...") needs no procedure,
+# unless one is this near ("berapa baki cuti saya").
+_ASKS = re.compile(r"\s*(?:how\s+(?:many|much)|who|which|berapa|siapa)\b", re.IGNORECASE)
+LIVE_QUESTION = 0.7
 
 
 async def _reachable(db: AsyncSession, agent: Agent) -> frozenset[str] | None:
@@ -145,9 +149,11 @@ async def match(db: AsyncSession, agent: Agent, text: str) -> list[Skill]:
     """The office skills that fit this work, best first (at most MAX_SKILLS). One local
     embedding and two small queries; no model call."""
     from ..brain import embed
+    from ..prima import routes
     from ..skills import asks, eperolehan, store
+    from . import tool_groups
 
-    text = (text or "")[:2000]
+    text = tool_groups.about((text or "")[:2000])
     if not text.strip():
         return []
     ws = await db.get(Workspace, agent.workspace_id)
@@ -179,11 +185,12 @@ async def match(db: AsyncSession, agent: Agent, text: str) -> list[Skill]:
             picked += [r[0] for r in light if r[1] == name]
     if vec is not None:
         near = await asks.closeness(db, agent.workspace_id, vec, text)
+        bar = LIVE_QUESTION if _ASKS.match(text) and routes.hint(text) else 0.0
         close = []
         for r in light:
             said = float(r[3]) if r[3] is not None else 0.0
             best = max(said if said >= GRANT_SIMILARITY else 0.0, near.get(r[1], 0.0))
-            if best:
+            if best and best >= bar:
                 close.append((best, r[1], r[0]))
         close.sort(key=lambda x: (-x[0], x[1]))
         picked += [i for _, _, i in close[:MAX_SKILLS]]

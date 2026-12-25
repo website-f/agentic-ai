@@ -78,6 +78,18 @@ _TABLE_ASK = re.compile(
 )
 
 
+# P217: a host the model made up in front of our own link: https://api/files/fl_1/download.
+_HOST = re.compile(
+    r"\b(?:https?|sandbox):/{0,3}(?:[^\s()/\"'<>]+/)?"
+    r"(?=api/(?:files/fl_\w+/download|agents/report-page/fl_\w+))"
+)
+
+
+def own_links(text: str) -> str:
+    """The answer with its links to our own files as the tools gave them, so they open."""
+    return _HOST.sub("/", text or "")
+
+
 def _patterns(kind: str) -> list[re.Pattern[str]]:
     w = WORDS[kind]
     pats = [

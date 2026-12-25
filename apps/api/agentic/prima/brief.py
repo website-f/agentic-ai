@@ -4,8 +4,9 @@ Prima's pages send whole lists: one month of staff attendance is 291 people with
 over a million letters. The answer used to be cut after 15,000, so the AI saw three people and
 could take them for everyone. Now our server reads all of it, and the AI gets the plain values,
 every list with its true number of rows, how the rows divide (status: late 12, ok 279) and the
-first rows as a table. With `part`, `search`, `fields`, `count_by` and `start` it asks about ALL
-the rows; finding, counting and adding up is done here, never by the model's eye.
+first rows as a table. With `part`, `search`, `fields`, `count_by`, `sort` and `start` it asks about
+ALL the rows; finding, counting, adding up and putting in order is done here, never by the model's
+eye. An id that the same answer has a name for (managerId) is shown with it.
 """
 
 import csv
@@ -28,16 +29,22 @@ NAMED = 400  # the same, in a field that was asked for by name
 ROW = 450  # letters in one row: the widest fields beyond that are only named
 SAMPLE = 25  # rows at first sight of a list that does not fit whole: enough to see what it holds
 GROUPS = 8  # a field with at most this many different values is counted without being asked
+RARE = 20  # a field that fewer than one row in this many has: only named at first sight
 
 HOW = (
     "[Short form. To look at every row, call prima_read again with the same path and query and: "
     "part (a list, or one row in full: '{at}.1'), search ('siti' or 'field=value'), fields "
-    "('a,b'), count_by ('field'; with fields it adds those up) or start (a row number).]"
+    "('a,b'), count_by ('field'; with fields it adds those up), sort ('field', or '-field': the "
+    "biggest or latest first) or start (a row number).]"
 )
 
 
 class NoSuch(ValueError):
     """The part, field or list asked for is not in this answer; the message says what is."""
+
+
+class NoList(NoSuch):
+    """One record, where rows were to be searched or counted."""
 
 
 def _js(v: Any) -> str:
@@ -50,7 +57,7 @@ def _some(names: Any, most: int = 600) -> str:
 
 
 def _plain(name: Any) -> str:
-    return re.sub(r"[^a-z0-9]", "", str(name).lower())
+    return re.sub(r"[^a-z0-9]", "", str(name).lower()).replace("license", "licence")
 
 
 def _is_rows(v: Any) -> bool:
@@ -66,6 +73,29 @@ def _lists(v: Any, at: str) -> dict[str, list[Row]]:
         for k, x in v.items():
             out.update(_lists(x, f"{at}.{k}" if at else str(k)))
     return out
+
+
+_ID = re.compile(r"(?=.*[-_\d])[\w.:-]{5,}")
+
+
+def _known(v: Any) -> dict[str, str]:
+    """The name of everything the answer lists with an id and a name."""
+    out: dict[str, str] = {}
+    for rows in _lists(v, "").values():
+        for r in rows:
+            i, name = r.get("id"), r.get("name") or r.get("title")
+            if isinstance(i, str) and isinstance(name, str) and _ID.fullmatch(i):
+                out[i] = name
+    return out
+
+
+def _with_names(v: Any, known: dict[str, str]) -> Any:
+    """The answer with "Siti (u-12)" where it says only u-12 (its own id stays as it is)."""
+    if isinstance(v, dict):
+        return {k: x if k == "id" else _with_names(x, known) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_with_names(x, known) for x in v]
+    return f"{known[v]} ({v})" if isinstance(v, str) and v in known else v
 
 
 def _open(v: Any, part: str) -> Any:
@@ -151,12 +181,24 @@ def _fields(asked: str, cols: list[str]) -> list[str]:
         lambda c: _plain(c) == want,
         lambda c: _plain(c.rsplit(".", 1)[-1]) == want,
         lambda c: _plain(c.split(".", 1)[0]) == want,
+        lambda c: _plain(c.rsplit(".", 1)[-1]).startswith(want),  # company: companyIds
     )
     for fits in ways:
         found = [c for c in cols if fits(c)]
         if found:
             return found
     raise NoSuch(f"there is no field {asked!r}. Fields here: {_some(cols)}")
+
+
+# "Eagle 999 Sdn Bhd" is also co-eagle-999: these words do not have to be there.
+_FORM = frozenset("sdn sdn. bhd bhd. berhad".split())
+
+
+def _said_in(text: str) -> Callable[[str], bool]:
+    """Whether a text has every word of this one, each at the start of a word."""
+    words = [w for w in text.split() if w not in _FORM] or text.split()
+    marks = [re.compile(rf"(?<![a-z0-9]){re.escape(w)}") for w in words]
+    return lambda t: all(m.search(t) for m in marks)
 
 
 _CONDITION = re.compile(r"([\w. ]+?)\s*(<=|>=|!=|==?|<|>|:)\s*(.*)")
@@ -172,9 +214,13 @@ def _compare(a: str, op: str, b: str) -> bool:
     return bool(lo > hi or (op == ">=" and lo == hi))
 
 
-def _keep(rows: Rows, cols: list[str], search: str) -> Rows:
-    """The rows that fit every part of the search: words anywhere in the row, or a field with
-    =, !=, <, > and a value."""
+Condition = tuple[list[str], str, list[str]]  # fields (none: anywhere), how, any of these
+
+
+def _conditions(search: str, rows: Rows, cols: list[str]) -> list[Condition]:
+    """What a row must have: words anywhere in it, or a field with =, !=, <, > and a value.
+    "status=due,overdue" and "status=due or overdue" are rows with one of the two."""
+    out: list[Condition] = []
     for piece in _names(re.sub(r"\s+(and|AND|dan)\s+(?=[\w.]+\s*[=<>!])", ",", search)):
         m = _CONDITION.fullmatch(piece)
         if m is not None and m[2] == ":":  # "status: late" is a field, "10:30" is not
@@ -183,28 +229,78 @@ def _keep(rows: Rows, cols: list[str], search: str) -> Rows:
             except NoSuch:
                 m = None
         if m is None:
-            words = [re.compile(rf"(?<![a-z0-9]){re.escape(w)}") for w in piece.lower().split()]
-            texts = [" | ".join(_texts(r)).lower() for _, r in rows]
-            rows = [
-                row for row, t in zip(rows, texts, strict=True) if all(w.search(t) for w in words)
-            ]
-            continue
-        names, op = _fields(m[1].strip(), cols), m[2]
-        want = m[3].strip(" '\"").lower()
-        values = [[t.lower() for c in names for t in _texts(r.get(c))] for _, r in rows]
-        if op in ("<", "<=", ">", ">="):
-            fits = [any(_compare(t, op, want) for t in v if t) for v in values]
-        else:
-            if want in ("", "none", "null", "empty"):
-                fits = [not any(v) for v in values]
+            word = piece.lower()
+            names, how, wants = out[-1] if out else ([], "", [])
+            if names and how not in ("<", "<=", ">", ">=") and word in _values(rows, names):
+                wants.append(word)
             else:
-                fits = [want in v for v in values]
-                if not any(fits):  # no value is exactly this: one that has it in it
-                    fits = [any(want in t for t in v) for v in values]
-            if op == "!=":
-                fits = [not f for f in fits]
+                out.append(([], "", [word]))
+            continue
+        again = re.escape(m[1].strip())  # "status=due or status=overdue"
+        wants = re.split(rf"\s*\|+\s*|\s+(?:or|atau)\s+(?:{again}\s*=+\s*)?", m[3], flags=re.I)
+        said = [w.strip(" '\"").lower() for w in wants]
+        out.append((_fields(m[1].strip(), cols), m[2], said))
+    return out
+
+
+def _values(rows: Rows, names: list[str]) -> Counter[str]:
+    return Counter(t.lower() for _, r in rows for c in names for t in _texts(r.get(c)))
+
+
+def _fits(values: list[list[str]], how: str, want: str) -> list[bool]:
+    if how in ("<", "<=", ">", ">="):
+        return [any(_compare(t, how, want) for t in v if t) for v in values]
+    if want in ("", "none", "null", "empty"):
+        return [not any(v) for v in values]
+    fits = [want in v for v in values]
+    if not any(fits):  # no value is exactly this: one that has it, or its words, in it
+        fits = [any(want in t for t in v) for v in values]
+    if not any(fits):
+        said = _said_in(want)
+        fits = [any(said(t) for t in v) for v in values]
+    return fits
+
+
+def _keep(rows: Rows, cols: list[str], search: str) -> Rows:
+    """The rows that fit every part of the search."""
+    for names, how, wants in _conditions(search, rows, cols):
+        if not names:
+            said = _said_in(wants[0])
+            rows = [row for row in rows if said(" | ".join(_texts(row[1])).lower())]
+            continue
+        values = [[t.lower() for c in names for t in _texts(r.get(c))] for _, r in rows]
+        each = [_fits(values, how, w) for w in wants]
+        fits = [any(f) != (how == "!=") for f in zip(*each, strict=True)]
         rows = [row for row, f in zip(rows, fits, strict=True) if f]
     return rows
+
+
+def _there(rows: Rows, cols: list[str], search: str) -> str:
+    """Nothing fitted: the values that the fields searched do have. ("status=open" found no
+    case, and the AI said there were none; they are called NEW here.)"""
+    out = ""
+    for names, _, _ in _conditions(search, rows, cols):
+        n = Counter(_cell(r.get(c), 40) for _, r in rows for c in names[:1])
+        some = [f"{v or 'none'} {k}" for v, k in n.most_common(12)]
+        if names and f"; {names[0]} here: " not in out:
+            more = ", …" if len(n) > len(some) else ""
+            out += f"; {names[0]} here: {', '.join(some)}{more}"
+    return out
+
+
+def _in_order(rows: Rows, cols: list[str], sort: str) -> Rows:
+    """The rows by a field, smallest or earliest first ('-amount' or 'amount desc': the other way);
+    the rows without it last."""
+    name, _, way = re.sub(r"[: ]+", " ", sort.strip()).partition(" ")
+    field = _fields(name.lstrip("-+"), cols)[0]
+    said = [(row, _cell(row[1].get(field)).lower()) for row in rows]
+    some = [x for x in said if x[1]]
+    numbers = all(_number(v) is not None for _, v in some)
+    some.sort(
+        key=lambda x: (_number(x[1]) or 0.0) if numbers else x[1],
+        reverse=name[:1] == "-" or way.lower().startswith("desc"),
+    )
+    return [row for row, _ in some] + [row for row, v in said if not v]
 
 
 # ---------------------------------------------------------------- how it is shown
@@ -228,24 +324,52 @@ def _csv(cols: list[str], rows: Rows, most: int | None, room: int) -> tuple[str,
 
 
 def _divide(rows: Rows, cols: list[str], room: int) -> str:
-    """How the rows divide: each field with a few different values, and how many have each."""
-    out: list[str] = []
+    """How the rows divide: each field with a few different values, and how many have each.
+    First the fields that every row has (status), then the others (flags); never one whose
+    values stand once each (an id, a time)."""
+    found: list[tuple[bool, str]] = []
     for c in cols:
         n: Counter[str] = Counter()
         for _, r in rows:
             n[_cell(r.get(c), 40) or "none"] += 1
             if len(n) > GROUPS:
                 break
-        if 2 <= len(n) <= GROUPS and len(rows) > 2 * len(n):
+        once = all(k == 1 for v, k in n.items() if v != "none")
+        if 2 <= len(n) <= GROUPS and len(rows) > 2 * len(n) and not once:
             text = f"{c}: " + ", ".join(f"{v} {k}" for v, k in n.most_common())
-            if len(text) <= room:
-                out.append(text)
-                room -= len(text) + 2
+            found.append(("none" in n, text))
+    out: list[str] = []
+    for _, text in sorted(found, key=lambda x: x[0]):
+        if len(text) <= room:
+            out.append(text)
+            room -= len(text) + 2
     return "; ".join(out)
 
 
 def _columns(rows: Rows) -> list[str]:
     return list(dict.fromkeys(c for _, r in rows for c in r))
+
+
+def _status(cols: list[str]) -> list[str]:
+    """The field where Prima says how a row stands, if there is one."""
+    return [c for c in cols if _plain(c) in ("status", "state", "stage")][:1]
+
+
+def _is_name(col: str) -> bool:
+    return _plain(col.rsplit(".", 1)[-1]).endswith(("name", "title", "label"))
+
+
+def _twins(cols: list[str]) -> set[str]:
+    """Ids that stand beside a name of the same thing: companyId with companyName, person.id with
+    person.name. The name is what people read (a report was made with co-jw-protection in it)."""
+    names = {_plain(c) for c in cols} | {_plain(c.rsplit(".", 1)[-1]) for c in cols}
+    out = set()
+    for c in cols:
+        last = c.rsplit(".", 1)[-1]
+        stem = last[:-2] if last.endswith("Id") else c[:-2] if c.endswith(".id") else ""
+        if stem and _plain(stem) + "name" in names:
+            out.add(c)
+    return out
 
 
 def _table(
@@ -264,32 +388,41 @@ def _table(
         if same:
             lines.append("the same in every row: " + " | ".join(f"{c}={first[c]}" for c in same))
             used = [c for c in used if c not in same]
+    # How many there are of each, so nobody counts by eye, and how the rows stand, also when that
+    # was not asked (35 good licences in order of date were taken for expiring ones).
+    if len(rows) >= 10 or named:
+        divide = _divide(rows, list(dict.fromkeys([*_status(cols), *used])), 900)
+        if divide:
+            lines.append(f"how many: {divide}")
     room -= sum(len(x) + 1 for x in lines)
     text, shown = _csv(used, rows, None, room)
     if shown == len(rows) and len(text) <= room:
         return "\n".join([*lines, text]), True
     most = NAMED if named else CELL
     if not named:
+        rare = _twins(used) | {
+            c for c in used if sum(bool(_cell(r.get(c))) for _, r in rows) * RARE < len(rows)
+        }
+        rest = [c for c in used if c in rare]
+        used = [c for c in used if c not in rare]
         some = rows[:60]
         wide = {c: 1 + sum(len(_cell(r.get(c), CELL)) for _, r in some) / len(some) for c in used}
         fit: set[str] = set()
         left = float(ROW)
-        for c in sorted(used, key=lambda c: wide[c]):
+        for c in sorted(used, key=lambda c: (not _is_name(c), wide[c])):
             if wide[c] <= left:
                 fit.add(c)
                 left -= wide[c]
         more = [c for c in used if c not in fit]
-        divide = _divide(rows, used, 900)
-        if divide:
-            lines.append(f"how many: {divide}")
-        if more:
-            lines.append(f"more fields: {_some(more, 300)}")
+        if more or rest:
+            lines.append(f"more fields: {_some([*more, *rest], 400)}")
+            room -= len(lines[-1]) + 1
         used = [c for c in used if c in fit]
-        room -= sum(len(x) + 1 for x in lines[1:])
     text, shown = _csv(used, rows[:most_rows] if most_rows else rows, most, room)
     lines.append(text)
     if shown < len(rows):
-        lines.append(f"… {len(rows) - shown} more rows: start={rows[shown][0]}")
+        after = f": start={rows[shown][0]}" if rows[shown][0] > rows[0][0] else ""
+        lines.append(f"… {len(rows) - shown} more rows{after}")
     return "\n".join(lines), False
 
 
@@ -380,9 +513,19 @@ def _look(v: Any, at: str, room: int) -> str:
 
 
 def _count(head: str, rows: Rows, cols: list[str], by: str, add: str, room: int) -> str:
-    """How many rows have each value of a field, most first, with number fields added up."""
+    """How many rows have each value of a field, most first, with number fields added up (then the
+    biggest total first). Beside it how those rows divide by their status, in words: a small model
+    took a company's 6 people, all not in, for 6 signed in."""
     names = [_fields(x, cols)[0] for x in _names(by)]
-    sums = [c for x in _names(add) for c in _fields(x, cols)]
+    kind = "".join(_status(cols))
+    if kind in names or len({_cell(r.get(kind), 40) for _, r in rows}) > GROUPS:
+        kind = ""
+    sums: list[str] = []
+    for x in _names(add):
+        try:
+            sums += _fields(x, cols)
+        except NoSuch:  # the count is what was asked for; it does not need this one
+            continue
     sums = [c for c in dict.fromkeys(sums) if any(_number(r.get(c)) is not None for _, r in rows)]
     groups: dict[tuple[str, ...], list[Row]] = {}
     for _, r in rows:
@@ -394,45 +537,72 @@ def _count(head: str, rows: Rows, cols: list[str], by: str, add: str, room: int)
         for k in keys:
             groups.setdefault(k, []).append(r)
 
-    def totals(some: list[Row]) -> list[str]:
-        out = []
-        for c in sums:
-            t = round(sum(n for r in some if (n := _number(r.get(c))) is not None), 2)
-            out.append(str(int(t)) if t == int(t) else f"{t:.2f}")
-        return out
+    def total(some: list[Row], c: str) -> float:
+        return round(sum(n for r in some if (n := _number(r.get(c))) is not None), 2)
+
+    def beside(some: list[Row]) -> list[str]:
+        n = Counter(_cell(r.get(kind), 40) or "none" for r in some)
+        t = [total(some, c) for c in sums]
+        return [
+            *(["; ".join(f"{v} {k}" for v, k in n.most_common())] if kind else []),
+            *(str(int(x)) if x == int(x) else f"{x:.2f}" for x in t),
+        ]
 
     out = io.StringIO()
     w = csv.writer(out, lineterminator="\n")
-    w.writerow([*names, "rows", *(f"total {c}" for c in sums)])
-    order = sorted(groups, key=lambda k: (-len(groups[k]), k))
+    w.writerow([*names, "rows", *([kind] if kind else []), *(f"total {c}" for c in sums)])
+    order = sorted(
+        groups, key=lambda k: (-total(groups[k], sums[0]) if sums else 0, -len(groups[k]), k)
+    )
     said = 0
     for k in order:
         if out.tell() > room:
             break
-        w.writerow([*k, len(groups[k]), *totals(groups[k])])
+        w.writerow([*k, len(groups[k]), *beside(groups[k])])
         said += 1
-    w.writerow(["ALL", *[""] * (len(names) - 1), len(rows), *totals([r for _, r in rows])])
-    more = f"\n… {len(order) - said} more values, each with fewer rows" if said < len(order) else ""
+    w.writerow(["ALL", *[""] * (len(names) - 1), len(rows), *beside([r for _, r in rows])])
+    more = f"\n… {len(order) - said} more values, each with less" if said < len(order) else ""
     return f"{head}, {len(order)} different\n{out.getvalue().rstrip()}{more}"
 
 
-def _asked(v: Any, at: str, search: str, fields: str, count_by: str, start: int, room: int) -> str:
+def _asked(
+    v: Any,
+    at: str,
+    search: str,
+    fields: str,
+    count_by: str,
+    sort: str,
+    start: int,
+    limit: int,
+    room: int,
+) -> str:
     """What was asked about the rows of a list: the list named by `part`, otherwise the biggest
     one that has these fields and matching rows."""
-    if isinstance(v, dict) and fields and not (search or count_by):
+    if isinstance(v, dict) and fields and not (search or count_by or sort):
         keys = {_plain(k): k for k in v}  # fields of the answer itself: 'user,companies'
         named = [keys.get(_plain(x)) for x in _names(fields)]
         if named and all(n is not None for n in named):
             return _look({n: v[n] for n in named}, at, room)
     lists = _lists(v, at)
+    flat = {n: [(i, _flat(r)) for i, r in enumerate(rows, 1)] for n, rows in lists.items()}
+
+    def lacks(name: str) -> bool:
+        cols = _columns(flat[name])
+        try:
+            return not all(_fields(x, cols) for x in [*_names(count_by), *_names(fields)])
+        except NoSuch:
+            return True
+
     refused: NoSuch | None = None
     empty = ""
-    for name in sorted(lists, key=lambda n: -len(_js(lists[n]))):
-        rows = [(i, _flat(r)) for i, r in enumerate(lists[name], 1)]
+    for name in sorted(lists, key=lambda n: (lacks(n), -len(_js(lists[n])))):
+        rows = flat[name]
         cols = _columns(rows)
         head = f"{name}: {len(rows)} rows"
         try:
             some = _keep(rows, cols, search) if search else rows
+            if sort and not count_by:
+                some = _in_order(some, cols, sort)
             if search:
                 head += f", {len(some)} match {search!r}"
             wanted = [] if count_by else [c for x in _names(fields) for c in _fields(x, cols)]
@@ -443,9 +613,16 @@ def _asked(v: Any, at: str, search: str, fields: str, count_by: str, start: int,
         except NoSuch as e:
             refused = refused or e
             continue
-        some = [(i, r) for i, r in some if i >= start]
+        some = some[start - 1 :] if sort else [(i, r) for i, r in some if i >= start]
+        if 0 < limit < len(some):
+            head += f", the first {limit} of {len(some)}"
+            some = some[:limit]
         if not some:
-            empty = empty or (f"{head}, none from row {start} on" if start > 1 else head)
+            if start > 1:
+                head += f", none from row {start} on"
+            elif search:
+                head += _there(rows, cols, search)
+            empty = empty or head
             continue
         if len(some) <= 2 and not wanted:
             each = (room - len(head)) // len(some)
@@ -454,7 +631,11 @@ def _asked(v: Any, at: str, search: str, fields: str, count_by: str, start: int,
         return _table(head, some, cols, room, list(dict.fromkeys(wanted)))[0]
     if empty:
         return empty
-    raise refused or NoSuch("there is no list in this answer, so nothing to search or count")
+    # The list meant may be the one with nothing in it: no claim yet, beside the mileage rates.
+    none = [k for k, x in v.items() if x == []] if isinstance(v, dict) else []
+    if refused and none:
+        raise NoSuch(f"{refused}. Lists with 0 rows here: {_some(none, 200)}")
+    raise refused or NoList("there is no list in this answer, so nothing to search or count")
 
 
 def brief(
@@ -464,16 +645,21 @@ def brief(
     search: str = "",
     fields: str = "",
     count_by: str = "",
+    sort: str = "",
     start: int = 1,
+    limit: int = 0,
     room: int = ROOM,
 ) -> str:
     """A Prima answer as the AI reads it. Raises NoSuch when it asked for what is not there."""
+    if known := _known(value):
+        value = _with_names(value, known)
     v = _open(value, part) if part else value
     at = part.strip(". ")
     if not isinstance(v, dict | list):
         return _page(v if isinstance(v, str) else _js(v), max(1, start), room)
-    if _names(search) or _names(fields) or _names(count_by) or (start > 1 and _lists(v, at)):
-        return _asked(v, at, search.strip(), fields, count_by, max(1, start), room)
+    ways = (search, fields, count_by, sort)
+    if any(_names(x) for x in ways) or (start > 1 and _lists(v, at)):
+        return _asked(v, at, search.strip(), fields, count_by, sort, max(1, start), limit, room)
     if start > 1:
         return _page(_js(v), start, room)
     return _look(v, at, room)

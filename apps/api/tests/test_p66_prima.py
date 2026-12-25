@@ -456,8 +456,8 @@ async def test_the_ai_works_in_prima_as_the_person_who_asked(client, prima_on):
         ctx = await _ctx(db, agent["id"], owner_id)
         found = await TOOLS["prima_find"].handler(ctx, {"query": "attendance"})
         assert "api/companies/:id/attendance" in found
-        out = await TOOLS["prima_read"].handler(ctx, {"path": "/leave", "query": {"x": "1"}})
-        assert '"url":"/api/leave?x=1"' in out and '"as":"u-owner"' in out
+        out = await TOOLS["prima_read"].handler(ctx, {"path": "/leave", "query": {"waiting": "1"}})
+        assert '"url":"/api/leave?waiting=1"' in out and '"as":"u-owner"' in out
         assert prima_on[-1].headers["x-office-via"] == "agent:Chief of Staff"
         out = await TOOLS["prima_record"].handler(
             ctx, {"path": "api/claims", "body": {"amount": 12}, "why": "taxi claim"}

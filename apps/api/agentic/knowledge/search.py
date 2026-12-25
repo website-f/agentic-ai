@@ -544,9 +544,11 @@ async def auto_section(
     query: str,
     qvec: list[float] | None,
     used: list[dict[str, Any]] | None = None,
+    passages: int = AUTO_PASSAGES,
 ) -> tuple[list[str], int]:
-    """Lines for the recall block's "From the library" part, and how many passages it holds.
-    Empty unless a passage clears the strong bar, so ordinary chat pays nothing."""
+    """Lines for the recall block's "From the library" part, and how many passages it holds (at
+    most `passages`). Empty unless a passage clears the strong bar, so ordinary chat pays
+    nothing."""
     if not query.strip():
         return [], 0
     hits = [
@@ -555,10 +557,10 @@ async def auto_section(
             db, for_agent(agent), query, limit=AUTO_PASSAGES * 2, qvec=qvec, embedded=True
         )
         if h.strong
-    ][:AUTO_PASSAGES]
+    ][:passages]
     if not hits:
         return [], 0
-    budget = AUTO_CHARS
+    budget = AUTO_CHARS * passages // AUTO_PASSAGES
     parts: list[str] = []
     warn = False
     for i, h in enumerate(hits, 1):

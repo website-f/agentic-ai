@@ -27,17 +27,29 @@ import json
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import datetime
 from functools import cache
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..brain import answers
 from ..models import Agent, Branch, CustomRole, Membership, User
 
 MAX_DUTIES = 6
 MAX_TEXT = 1400
+
+
+def today_note(tz: str, text: str = "") -> str:
+    """P217: the day it is, with every request. Nothing told the AI, so it guessed: asked who had
+    clocked in today, a small model looked up a day in 2027. The time too when the question is
+    about now; otherwise only the day, so the same question can still be answered from before."""
+    now = datetime.now(ZoneInfo(tz))
+    clock = f", {now:%H:%M}" if answers.timely(text) else ""
+    return f"(Today is {now:%A} {now.day} {now:%B %Y}, {now:%Y-%m-%d}{clock}.)"
 
 
 @dataclass(frozen=True)
