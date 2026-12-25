@@ -1746,7 +1746,14 @@ async def _run_task_step(task_id: str) -> StepResult:
                     )
                 )
                 if not cut:
-                    _add(db, agent, "user", task_id=task.id, content=CUT_NUDGE)
+                    _add(
+                        db,
+                        agent,
+                        "user",
+                        task_id=task.id,
+                        content=CUT_NUDGE,
+                        meta={"nudge": "cut"},
+                    )
                     await task_event(
                         db,
                         task,
@@ -1771,6 +1778,7 @@ async def _run_task_step(task_id: str) -> StepResult:
                         "user",
                         task_id=task.id,
                         content=delegation.correction_prompt(why, task.output_schema),
+                        meta={"nudge": "format"},
                     )
                     await db.commit()
                     await task_event(
@@ -1793,6 +1801,7 @@ async def _run_task_step(task_id: str) -> StepResult:
                         "user",
                         task_id=task.id,
                         content=ASK_NUDGE if asks else WORK_NUDGE,
+                        meta={"nudge": kind},
                     )
                     await db.commit()
                     await task_event(

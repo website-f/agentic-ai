@@ -393,7 +393,7 @@ async def test_what_was_read_in_prima_is_not_kept(client, llm, temporal):
     o = await office(client)
     agent = await new_agent(client, o, "Aina")
 
-    async def learned(*tools: str, person: str = "") -> int:
+    async def learned(*tools: str, person: str = "", meta: dict | None = None) -> int:
         task = await new_task(client, agent, "Licences", "Which licences end first?")
         async with SessionLocal() as db:
             _, a, _ = await runtime._load(db, task["id"])
@@ -402,7 +402,7 @@ async def test_what_was_read_in_prima_is_not_kept(client, llm, temporal):
                     db, a, "tool", task_id=task["id"], content="x", tool_call_id=f"c{i}", name=name
                 )
             if person:
-                runtime._add(db, a, "user", task_id=task["id"], content=person)
+                runtime._add(db, a, "user", task_id=task["id"], content=person, meta=meta)
             await db.commit()
         await runtime.finish(task["id"], "done", "Six licences end on 31 December 2026.")
         before = len(llm.requests)
@@ -419,6 +419,8 @@ async def test_what_was_read_in_prima_is_not_kept(client, llm, temporal):
     assert await learned("prima_read", "read_file") == 1  # a file as well
     assert await learned("prima_read", person="We renew with ABC from now on.") == 1
     assert await learned() == 1  # nothing was read: its own words
+    # "Do the work you said you would": the office's note, nobody's words.
+    assert await learned("prima_read", person=runtime.WORK_NUDGE, meta={"nudge": "work"}) == 0
 
 
 async def test_a_chat_about_prima_keeps_only_what_the_person_said(client, llm):
@@ -476,7 +478,10 @@ def test_what_the_office_knew_already_is_not_learned_again():
             content=f"Guards ask two weeks before.\n\n{known}",
             meta={"recall_run": 2},
         ),
-        AgentMessage(role="user", content=known, meta={"recall_run": 3}),
+        AgentMessage(
+            role="user", content=f"{runtime.REFRESH_NOTE}\n\n{known}", meta={"recall_run": 3}
+        ),
+        AgentMessage(role="user", content=runtime.WORK_NUDGE, meta={"nudge": "nudge_work"}),
     ]
     task = Task(title="Leave rules", brief="What are the rules for leave?")
     assert learn._transcript(task, msgs).split("\n\n") == [

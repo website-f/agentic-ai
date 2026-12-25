@@ -122,6 +122,13 @@ def build(src: Path) -> list[dict[str, object]]:
     return rows
 
 
+# What a page holds that its address does not say.
+PAGES = {
+    "api/people/:id/profile": "One person's file: annual and sick leave left (part "
+    "leave.balances), leave asked for, hours, papers, courses, warnings. A name may stand for "
+    ":id, and me for the person asking",
+}
+
 # Whole pages that Prima's own screens read with a POST (P217). They only read (a test looks at
 # their code), so for the AI they are pages like any other; before, it could not open them without
 # a person's yes. The next step that starts something stands behind the same address.
@@ -151,6 +158,9 @@ _ONLY = {"api/renewals/kdn/board": "kdn"}
 @cache
 def catalog() -> tuple[dict[str, object], ...]:
     rows = json.loads((Path(__file__).with_name("routes.json")).read_text(encoding="utf-8"))
+    for row in rows:
+        if row["method"] == "GET" and row["path"] in PAGES:
+            row["doc"] = PAGES[row["path"]]
     taken = {path: ways for path, ways in _raw().items() if any("board" in w for w in ways)}
     for path, doc in BOARDS.items():
         ways = next(w for p, w in taken.items() if re.sub(r":\w+$", "board", p) == path)
@@ -188,6 +198,9 @@ _WORD = re.compile(r"[a-z0-9]+")
 _CALLED = {
     "leave": "cuti, mc, sakit, time off, day off, staff on leave, staff are on leave, staf yang "
     "cuti, staf cuti, leave request, permohonan cuti",
+    "people profile": "leave balance, leave left, leave days left, days of leave, annual leave "
+    "left, annual leave balance, days of annual leave, sick leave left, baki cuti, cuti berbaki, "
+    "cuti tinggal, staff profile, profil staf",
     "attendance": "kehadiran, hadir, thumbprint, cap jari, punch card, punch",
     "clock in": "punch, punch in, masuk kerja, clock in",
     "clock out": "punch out, balik kerja, clock out",
@@ -659,7 +672,7 @@ def hint(query: str) -> str:
     for r in rows[:3]:
         path, takes = str(r["path"]), r.get("query")
         about = [f"query: {', '.join(map(str, takes))}"] if takes else []  # type: ignore[call-overload]
-        about += [SAYS[path]] if path in SAYS else []
+        about += [said_of[path] for said_of in (SAYS, PAGES) if path in said_of]
         if has := holds(path, query):
             about.append(f"holds {has}")
         said.append(path + (f" ({'; '.join(about)})" if about else ""))

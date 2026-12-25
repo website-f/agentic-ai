@@ -73,6 +73,7 @@ _WHOSE = {
     "people": "person", ":siteId": "site", "sites": "site",
 }  # fmt: skip
 _ID = re.compile(r"(?=.*[-_\d])[\w.~-]{5,}")
+_ME = frozenset("me my myself self saya".split())  # the person asking
 
 
 def _plain(name: str) -> str:
@@ -91,6 +92,9 @@ async def _called(ask: Ask, kind: str, name: str) -> dict[str, str]:
         want = _plain(name)
         same = {i: n for i, n in rows.items() if want in (_plain(n), _plain(i))}
         return same or {i: n for i, n in rows.items() if want and want in _plain(n)}
+    if name.lower() in _ME:
+        me = (await ask("api/me")).json().get("user") or {}
+        return {str(me["personId"]): str(me.get("name"))} if me.get("personId") else {}
     if _ID.fullmatch(name):
         return {name: name}
     found: Any = (await ask("api/find", urlencode({"q": name}))).json()
@@ -116,6 +120,8 @@ async def _ids(ask: Ask, method: str, path: str) -> tuple[str, str]:
             continue
         if len(found) != 1:
             some = "; ".join(f"{n} = {x}" for x, n in list(found.items())[:8])
+            if not some and name.lower() in _ME:
+                return path, "the person asking has no staff record in Prima (HR links it)"
             return path, f"which {kind}? {some}" if some else f"there is no {kind} {name!r} here"
         parts[i], full = next(iter(found.items()))
         said.append(f"{full} is {parts[i]}")

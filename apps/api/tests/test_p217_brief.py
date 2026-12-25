@@ -11,6 +11,7 @@ import pytest
 from agentic.agents import compress
 from agentic.agents.tools import TOOLS
 from agentic.prima import client as prima
+from agentic.prima import routes
 from agentic.prima.brief import ROOM, NoSuch, brief
 
 COMPANIES = ["Maju Security Sdn Bhd", "Lain Guard Sdn Bhd", "Eagle Test Sdn Bhd"]
@@ -524,6 +525,34 @@ CTX = SimpleNamespace(
 
 async def _read(**args) -> str:
     return await TOOLS["prima_read"].handler(CTX, args)
+
+
+async def test_leave_left_stands_in_the_person_s_file(asked, monkeypatch):
+    """Live, 25 Dec 2026: "how many days of leave has Zuhana left" read the list of requests, and
+    HR was named as the one to ask. It stands in the person's file, also one's own."""
+    for q in (
+        "How many days of annual leave does Zuhana have left?",
+        "How many days of leave do I have left?",
+        "Berapa baki cuti saya?",
+        "leave balance",
+    ):
+        assert routes.find(q, "GET", 3)[0]["path"] == "api/people/:id/profile", q
+    assert "part leave.balances" in routes.hint("How many days of leave do I have left?")
+    assert routes.find("apply annual leave")[0]["path"] == "api/leave"
+    # This sign-in has no staff record; then one that has.
+    out = await _read(path="api/people/me/docs")
+    assert "the person asking has no staff record in Prima" in out
+    first = prima.call
+
+    async def linked(db, *, path, **kw):
+        if path == "api/me":
+            value = {"user": {"personId": "pr-2", "name": "Aina"}, "companies": []}
+            return prima.Answer(200, "application/json", json.dumps(value).encode())
+        return await first(db, path=path, **kw)
+
+    monkeypatch.setattr(prima, "call", linked)
+    out = await _read(path="api/people/me/docs")
+    assert out.startswith("Prima GET api/people/pr-2/docs (200") and "Aina is pr-2" in out
 
 
 async def test_a_name_will_do_where_prima_wants_an_id(asked):

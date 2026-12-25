@@ -24,15 +24,32 @@ READ = "(read, and kept where it was read)"
 
 
 # What the office itself put into a message: known already (brain/recall.py, brain/lessons.py).
-_OURS = re.compile(r"<(memory|lessons)\b.*?</\1>", re.DOTALL)
+_OURS = re.compile(
+    r"<(memory|lessons)\b.*?</\1>|^\(Memory for this run, not from the person\.\)", re.DOTALL
+)
+
+
+def _said(m: AgentMessage) -> str:
+    """What a message says without the office's own notes (P217): recalled memory, and "do the
+    work you promised", which no person wrote."""
+    if m.role == "user" and {"fix", "nudge"} & (m.meta or {}).keys():
+        return ""
+    return _OURS.sub("", m.content or "").strip()
+
+
+def _after_opening(msgs: list[AgentMessage]) -> list[AgentMessage]:
+    """Without the opening message of a job: the task again, with the guides and pages the office
+    gave it."""
+    first = msgs[0] if msgs else None
+    opens = first is not None and first.role == "user" and "recall_run" in (first.meta or {})
+    return msgs[1:] if opens else msgs
 
 
 def _transcript(task: Task | None, msgs: list[AgentMessage]) -> str:
     out = []
     if task is not None:
         out.append(f"TASK: {task.title}\n{task.brief}".strip())
-        if msgs and msgs[0].role == "user" and "recall_run" in (msgs[0].meta or {}):
-            msgs = msgs[1:]  # P217: the task again, with the guides and pages the office gave it
+        msgs = _after_opening(msgs)
     for m in msgs:
         if not m.content:
             continue
@@ -43,7 +60,7 @@ def _transcript(task: Task | None, msgs: list[AgentMessage]) -> str:
             what = READ if proof.only_read(m.name) else m.content[:TOOL_RESULT_CHARS]
             if (line := f"TOOL {m.name}: {what}") not in out:
                 out.append(line)
-        elif said := _OURS.sub("", m.content).strip():
+        elif said := _said(m):
             out.append(f"{m.role.upper()}: {said}")
     return "\n\n".join(out)
 
@@ -213,7 +230,7 @@ async def learn_from_task(db: AsyncSession, task_id: str) -> facts.Learned | Non
         await db.rollback()
         log.warning("could not save research of %s", task.id, exc_info=True)
     if _from_prima(m.name for m in msgs if m.role == "tool") and not any(
-        m.role == "user" and "recall_run" not in (m.meta or {}) for m in msgs
+        m.role == "user" and _said(m) for m in _after_opening(msgs)
     ):
         learned = facts.Learned()  # P217: and nobody said a word more: nothing to keep
     else:
