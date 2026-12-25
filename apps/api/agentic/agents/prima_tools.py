@@ -109,7 +109,8 @@ async def _called(ask: Ask, kind: str, name: str) -> dict[str, str]:
         return {name: name}
     me: Any = (await ask("api/me")).json()
     if kind == "company":
-        rows = {str(c["id"]): str(c["name"]) for c in me.get("companies") or []}
+        # HR and the leaders open the central employers too, which are not among their companies.
+        rows = CENTRAL_NAMES | {str(c["id"]): str(c["name"]) for c in me.get("companies") or []}
         if name in rows:
             return {name: rows[name]}
         want = _plain(name)

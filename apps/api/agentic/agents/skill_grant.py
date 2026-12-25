@@ -423,9 +423,10 @@ async def fit_note(
         text = await store.load(db, agent, first.name, task_id)
         if not text.startswith("Error"):
             lines.append(
-                "The office has a proven procedure that fits this request. Follow its steps and "
-                "its output format, with the tools it names. (Only a quick question, or not what "
-                "was asked? Then answer without it.)\n"
+                "The office has a proven procedure that fits this request. This is all of it, "
+                "with nothing more to load: follow its steps and its output format, with the "
+                "tools it names. (Only a quick question, or not what was asked? Then answer "
+                "without it.)\n"
                 f'<skill name="{first.name}">\n{text}\n</skill>'
             )
             mine = mine[1:]

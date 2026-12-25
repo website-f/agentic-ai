@@ -31,6 +31,7 @@ SAMPLE = 25  # rows at first sight of a list that does not fit whole: enough to 
 GROUPS = 8  # a field with at most this many different values is counted without being asked
 TOP = 6  # of a field with more different values: the ones that come most often
 MOST_SUMS = 6  # number fields added up side by side
+FEW = 12  # with a count of this few rows, the rows themselves are shown too
 RARE = 20  # a field that fewer than one row in this many has: only named at first sight
 
 MARK = "\u2060"  # between a company's name and its id: the id is searched, never shown
@@ -222,6 +223,13 @@ def _fields(asked: str, cols: list[str]) -> list[str]:
     if len(want) >= 5 and len(found) == 1:
         return found
     raise NoField(f"there is no field {asked!r}. Fields here: {_some(cols)}")
+
+
+def _maybe(asked: str, cols: list[str]) -> list[str]:
+    try:
+        return _fields(asked, cols)
+    except NoSuch:
+        return []
 
 
 def _bare(asked: str, name: str) -> str:
@@ -647,11 +655,8 @@ def _count(head: str, rows: Rows, cols: list[str], by: str, add: str, room: int)
     if kind in names or len({_cell(r.get(kind), 40) for _, r in rows}) > GROUPS:
         kind = ""
     sums: list[str] = []
-    for x in _names(add):
-        try:
-            sums += _fields(x, cols)
-        except NoSuch:  # the count is what was asked for; it does not need this one
-            continue
+    for x in _names(add):  # the count is what was asked for: a field it lacks is no reason
+        sums += _maybe(x, cols)
     if not sums and len(rows) > 1:  # one row per company: its own numbers are the answer
         first = [_cell(r.get(names[0])) for _, r in rows]
         if len(names) == 1 and len(set(first)) == len(first):
@@ -715,7 +720,11 @@ def _from_list(
         # "status=overdue" where overdue is a number: that number is what is counted
         on = [c for names, how, _ in _conditions(search, rows, cols) if how == "on" for c in names]
         add = ",".join([*_names(show), *on])
-        return _count(f"{head}; by {by}", some, cols, by, add, room), True
+        text = _count(f"{head}; by {by}", some, cols, by, add, room)
+        if search and show and len(some) <= FEW:  # P218: "who reports to her" was asked twice
+            seen = [c for x in _names(show) for c in _maybe(x, cols)]
+            text += "\n" + _table(name, some, cols, room - len(text), list(dict.fromkeys(seen)))[0]
+        return text, True
     if by:
         _fields(_names(by)[0], cols)
     wanted = list(dict.fromkeys(c for x in _names(show) for c in _fields(x, cols)))
@@ -745,6 +754,18 @@ def _asked(v: Any, at: str, ways: Ways, start: int, limit: int, room: int) -> st
         named = [keys.get(_plain(x)) for x in _names(fields)]
         if named and all(n is not None for n in named):
             return _look({n: v[n] for n in named}, at, room)
+    if isinstance(v, dict) and not (count_by or sort):
+        # One record, by the paths in it: 'leave.balances.annual', also beside a name it does not
+        # have or the words of the question ('name, leave.balances' + 'annual leave balance').
+        own: Row = {}
+        for x in (*_names(fields), search):
+            try:
+                own[x] = _open(v, x)
+            except NoSuch:
+                continue
+        if any("." in x for x in own):
+            lost = [x for x in _names(fields) if x not in own]
+            return _look(own, at, room) + (f"\nNo such field: {', '.join(lost)}" if lost else "")
     lists = _lists(v, at)
     flat = {n: [(i, _flat(r)) for i, r in enumerate(rows, 1)] for n, rows in lists.items()}
 
@@ -772,11 +793,6 @@ def _asked(v: Any, at: str, ways: Ways, start: int, limit: int, room: int) -> st
         empty = empty or text
     if empty:
         return empty
-    if isinstance(v, dict) and fields and not (search or count_by or sort):
-        try:  # one record, by the paths in it: 'leave.balances.annual'
-            return _look({x: _open(v, x) for x in _names(fields)}, at, room)
-        except NoSuch:
-            pass
     # The list meant may be the one with nothing in it: no claim yet, beside the mileage rates.
     none = [k for k, x in v.items() if x == []] if isinstance(v, dict) else []
     if isinstance(refused, NoField) and none:

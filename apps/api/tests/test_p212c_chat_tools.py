@@ -8,7 +8,7 @@ import json
 import pytest
 from sqlalchemy import select
 
-from agentic.agents import scope_guard, tool_groups, work_fit
+from agentic.agents import deliverable, scope_guard, tool_groups, work_fit
 from agentic.agents.tools import TOOLS
 from agentic.core.db import SessionLocal
 from agentic.engine import client as client_mod
@@ -109,6 +109,39 @@ def test_the_conversation_the_skill_and_the_form_asked_for_count():
     assert "make_spreadsheet" in names(k.shown())
     k = tool_groups.kit(FULL, "tengok ni", attached=True)
     assert "pdf_edit" in names(k.shown())
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Tulis memo kepada semua staf. Tulis terus dalam jawapan, jangan buat fail.",
+        "Write a memo to all staff, no need for a file.",
+        "Draft the notice here please, don't make a PDF or a document. No file please.",
+        "Buat surat ringkas, tak payah buat fail",
+    ],
+)
+def test_asked_for_no_file_the_text_is_the_answer(text):
+    """P218: "jangan buat fail" was answered with two files."""
+    assert deliverable.no_file(text) and deliverable.wanted(text) == []
+    for k in (tool_groups.kit(FULL, text), tool_groups.for_task(FULL, text)):
+        assert not tool_groups.MAKERS & set(names(k.shown())) and "docx_edit" in names(k.all)
+
+
+@pytest.mark.parametrize(
+    ("text", "forms"),
+    [
+        ("Write a memo to all staff.", []),
+        ("Don't make a PDF, make it in Word", ["docx"]),
+        ("Jangan bagi dalam PDF, nak Excel", ["xlsx"]),
+        ("Jangan lupa buat PDF", ["pdf"]),
+        ("Jangan ubah fail asal, buat salinan dalam Word", ["docx"]),
+        ("Make a letter in Word without a file number", ["docx"]),
+        ("There is no file in the folder. Make the memo.", []),
+    ],
+)
+def test_other_words_about_files_still_get_one(text, forms):
+    assert deliverable.wanted(text) == forms and not deliverable.no_file(text)
+    assert "make_document" in names(tool_groups.kit(FULL, text).shown())
 
 
 def test_an_agent_with_few_tools_sees_them_all():

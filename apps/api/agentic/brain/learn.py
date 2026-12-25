@@ -65,11 +65,21 @@ def _transcript(task: Task | None, msgs: list[AgentMessage]) -> str:
     return "\n\n".join(out)
 
 
-def _from_prima(tools: Iterable[str | None]) -> bool:
-    """The answer was read in Prima and nowhere else. Kept, it would be yesterday's licences and
-    balances tomorrow: Prima is read again each time."""
-    used = {str(t) for t in tools if t} - {"open_tools"}
-    return bool(used) and all(t.startswith("prima_") and proof.only_read(t) for t in used)
+# How the work is done, not what was found: the procedure, the guide, the plan, the memory itself.
+_HOW = frozenset(
+    "open_tools use_skill prima_guide find_sop search_library who_handles recall update_plan "
+    "report_progress calc time_now expand_result tool_search tool_describe".split()
+)
+
+
+def _found(tools: Iterable[str | None]) -> set[str]:
+    return {str(t) for t in tools if t} - _HOW
+
+
+def _in_prima(used: set[str]) -> bool:
+    """Nothing but Prima was read. Kept, it would be yesterday's licences and balances tomorrow:
+    Prima is read again each time."""
+    return all(t.startswith("prima_") and proof.only_read(t) for t in used)
 
 
 RESEARCH_TOOLS = frozenset({"research_gather", "web_search", "web_fetch", "browser_read"})
@@ -229,8 +239,11 @@ async def learn_from_task(db: AsyncSession, task_id: str) -> facts.Learned | Non
     except Exception:  # noqa: BLE001 - the page is extra; facts are learned regardless
         await db.rollback()
         log.warning("could not save research of %s", task.id, exc_info=True)
-    if _from_prima(m.name for m in msgs if m.role == "tool") and not any(
-        m.role == "user" and _said(m) for m in _after_opening(msgs)
+    used = _found(m.name for m in msgs if m.role == "tool")
+    if (
+        used
+        and _in_prima(used)
+        and not any(m.role == "user" and _said(m) for m in _after_opening(msgs))
     ):
         learned = facts.Learned()  # P217: and nobody said a word more: nothing to keep
     else:
@@ -281,7 +294,9 @@ async def learn_from_chat(db: AsyncSession, message_id: int) -> facts.Learned | 
             AgentMessage.id < reply.id,
         )
     )
-    said = [asked] if _from_prima(tools.all()) else [asked, reply]  # P217: the person's words
+    # P217/P218: the person's words. The answer teaches nothing when it was read in Prima or in
+    # the office's own guides, or is the model talking ("I can help you with reports" was kept).
+    said = [asked] if _in_prima(_found(tools.all())) else [asked, reply]
     return await facts.learn(
         db,
         agent,

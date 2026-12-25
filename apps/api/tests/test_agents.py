@@ -218,6 +218,10 @@ def test_calc_is_arithmetic_only():
     assert safe_eval("2 + 3 * 4") == 14
     assert safe_eval("(1,250.50 * 1.08) + 300") == pytest.approx(1650.54)
     assert safe_eval("round(10 / 3, 2)") == 3.33
+    # P218: the day of a date in a memo.
+    assert safe_eval("weekday('2027-01-04')") == "Monday"
+    assert safe_eval("days('2026-12-25', '2027-01-04') + 1") == 11
+    assert safe_eval("add_days('2026-12-25', 7 * 2)") == "Friday 2027-01-08"
     for bad in ("__import__('os').system('x')", "open('/etc/passwd')", "2 ** 1000", "a + 1"):
         with pytest.raises((ValueError, SyntaxError)):
             safe_eval(bad)

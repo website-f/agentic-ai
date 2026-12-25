@@ -267,7 +267,10 @@ def prima_hint(query: str) -> str:
     if not pages:
         return PRIMA_HINT
     count = " Get each number with search and count_by, not by counting rows yourself."
-    return f"{PRIMA_HINT} For this question: {pages}.{count if _NUMBERS.search(query) else ''}"
+    return (
+        f"{PRIMA_HINT} For this question: {pages}. Read that straight away, with no guide or "
+        f"procedure first.{count if _NUMBERS.search(query) else ''}"
+    )
 
 
 def fit(sections: list[tuple[str, list[str]]], max_chars: int) -> list[tuple[str, list[str]]]:

@@ -11,7 +11,7 @@ import operator
 import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -95,8 +95,17 @@ _FUNCS: dict[str, Callable[..., Any]] = {
 _THOUSANDS = re.compile(r"(?<=\d),(?=\d{3}(?!\d))")
 
 
-def safe_eval(expr: str) -> float | int:
-    """Arithmetic only: numbers, + - * / // % **, parentheses, round/abs/min/max/sum."""
+# P218: the day of a date in a memo or a letter, which a model gets wrong from its head.
+_DATES: dict[str, Callable[..., Any]] = {
+    "weekday": lambda d: f"{date.fromisoformat(d):%A}",
+    "days": lambda a, b: (date.fromisoformat(b) - date.fromisoformat(a)).days,
+    "add_days": lambda d, n: f"{date.fromisoformat(d) + timedelta(days=n):%A %Y-%m-%d}",
+}
+
+
+def safe_eval(expr: str) -> float | int | str:
+    """Arithmetic only: numbers, + - * / // % **, parentheses, round/abs/min/max/sum. A date in
+    quotes only inside weekday, days and add_days."""
     if len(expr) > 500:
         raise ValueError("Expression is too long.")
 
@@ -107,6 +116,8 @@ def safe_eval(expr: str) -> float | int:
             return node.value
         if isinstance(node, ast.BinOp) and type(node.op) in _OPS:
             left, right = ev(node.left), ev(node.right)
+            if isinstance(left, str) or isinstance(right, str):
+                raise ValueError("A day is not a number.")
             if isinstance(node.op, ast.Pow) and abs(right) > 100:
                 raise ValueError("Exponent too large.")
             return _OPS[type(node.op)](left, right)
@@ -115,9 +126,12 @@ def safe_eval(expr: str) -> float | int:
         if (
             isinstance(node, ast.Call)
             and isinstance(node.func, ast.Name)
-            and node.func.id in _FUNCS
+            and node.func.id in _FUNCS | _DATES
             and not node.keywords
         ):
+            if run := _DATES.get(node.func.id):
+                given = [a.value if isinstance(a, ast.Constant) else ev(a) for a in node.args]
+                return run(*given)
             return _FUNCS[node.func.id](*[ev(a) for a in node.args])
         raise ValueError("Only numbers and basic arithmetic are allowed.")
 
@@ -128,7 +142,7 @@ def safe_eval(expr: str) -> float | int:
 async def _calc(_: ToolContext, args: dict[str, Any]) -> str:
     try:
         value = safe_eval(str(args.get("expression", "")))
-    except (ValueError, SyntaxError, ZeroDivisionError, TypeError) as e:
+    except (ValueError, SyntaxError, ArithmeticError, TypeError) as e:
         return f"Error: {e}"
     if isinstance(value, float):
         value = round(value, 10)
@@ -646,8 +660,9 @@ TOOLS: dict[str, Tool] = {
             "calc",
             "Calculator",
             "Evaluate an arithmetic expression exactly. Use for any sums, "
-            "percentages, tax or totals instead of mental math. Not needed for numbers "
-            "run_python already computed: trust its output, do not re-check each one.",
+            "percentages, tax or totals instead of mental math. Dates too: weekday('2027-01-04'), "
+            "days('2026-12-25', '2027-01-04') between two, add_days('2026-12-25', 14). Not needed "
+            "for numbers run_python already computed: trust its output, do not re-check each one.",
             {
                 "type": "object",
                 "properties": {

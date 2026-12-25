@@ -561,6 +561,15 @@ async def test_leave_left_stands_in_the_person_s_file(asked, monkeypatch):
     assert out.startswith("Prima GET api/people/pr-2/docs (200")
 
 
+def test_a_count_of_a_few_rows_shows_them_too():
+    """P218: "who reports to Anidawati" was asked once to count them and again to see them."""
+    people = [{"name": f"Orang {i}", "boss": "Siti" if i < 3 else "Ali"} for i in range(40)]
+    out = brief({"people": people}, search="boss=Siti", count_by="boss", fields="name,colour")
+    assert "Siti,3" in out and "Orang 2" in out and "Orang 3" not in out
+    out = brief({"people": people}, search="boss=Ali", count_by="boss", fields="name")
+    assert "Ali,37" in out and "Orang 3" not in out  # too many: the count alone
+
+
 def test_one_record_by_the_paths_in_it():
     """Live, 25 Dec 2026: fields='leave.balances.annual' of a person's file was "no such field"."""
     left = {"entitled": 8, "taken": 0, "left": 8}
@@ -572,6 +581,10 @@ def test_one_record_by_the_paths_in_it():
         '{"leave.balances.annual.left":8,"next":[]}'
     )
     assert "2026-12-01" in brief(file, fields="date")  # a field of the rows is still that
+    # P218: asked with a name it does not have, and with the words of the question; as a search.
+    both = brief(file, fields="name,leave.balances", search="annual leave balance")
+    assert '"left":8' in both and both.endswith("No such field: name")
+    assert '"left":8' in brief(file, search="leave.balances")
     with pytest.raises(NoSuch, match="there is no field 'leave.balances.sick'"):
         brief(file, fields="leave.balances.sick")
 

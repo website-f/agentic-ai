@@ -288,10 +288,10 @@ def note(text: str) -> str:
     told = [g for g in (best, other) if g is not None]
     more = [g.title for s, g in found if s >= GOOD and g not in told][:3]
     return (
-        "How this is done in Prima, from Prima's own checked guide. If the request is about this "
-        "job, answer from it: where to do it, what to fill in and who approves; an older paper, "
-        "message or memory that says otherwise is out of date. If it is about something else, "
-        "leave this out.\n<prima_guide>\n"
+        "How this is done in Prima: Prima's own checked guide, all of it. If the request is about "
+        "this job, answer from it without looking it up again: where to do it, what to fill in "
+        "and who approves; an older paper, message or memory that says otherwise is out of date. "
+        "If it is about something else, leave this out.\n<prima_guide>\n"
         + "\n\n".join(g.text for g in told)[:MAX_NOTE]
         + "\n</prima_guide>"
         + (f"\nClose to it (prima_guide has them): {'; '.join(more)}." if more else "")

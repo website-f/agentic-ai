@@ -264,22 +264,24 @@ Excel link, then the five biggest to look at.
 The person asks you to do, check, list, submit or record something that lives in Prima.
 
 ## Steps
-1. prima_guide with the job in a few words: which screen, what to fill in, who approves.
-2. prima_read 'api/me' once: their post and the ids of the companies they see. You work with
-   their access only; what they may not open, you may not either.
-3. prima_find for the action (GET to look, POST to record). Read the current record first: a
-   leave already applied, a claim already filed, the balance left.
-4. To look or list: read it, then answer with the figures, the date and the status. How many,
-   who or how much: let prima_read search, count and add up (it looks at every row; the first
-   look shows only some).
-5. To record: `takes` in prima_find names every field, its kind and the values it may have ("?":
-   may be left out). Ask for what is missing in ONE question. A name does for an id. An MC, a
-   receipt or a letter goes in by its Library file id: read_file it first and take the clinic,
-   the number, the date and the amount from it.
-6. prima_record with a plain `why`. What does not fit comes back before anybody is asked: put
+To look something up (a balance, a status, a list, how many, who), step 1 is all:
+1. prima_read the page that came with the request (none came: prima_find names it, GET), and
+   answer with the figures, the date and the status. How many, who or how much: let prima_read
+   search, count and add up (it looks at every row; the first look shows only some).
+To do or record something:
+2. The guide that came with the request (none came: prima_guide with the job in a few words):
+   which screen, what to fill in, who approves.
+3. prima_find for the action (POST), and read the current record: a leave already applied, a
+   claim already filed, the balance left. You work with the person's access only; what they may
+   not open, you may not either.
+4. `takes` in prima_find names every field, its kind and the values it may have ("?": may be
+   left out). Ask for what is missing in ONE question. A name does for an id. An MC, a receipt or
+   a letter goes in by its Library file id: read_file it first and take the clinic, the number,
+   the date and the amount from it.
+5. prima_record with a plain `why`. What does not fit comes back before anybody is asked: put
    it right and send it again. The person then reads it as a form and approves it on the task.
    In a chat, offer to make it a task, since only tasks can record.
-7. Read the record again and give its number or status and who approves next.
+6. Read the record again and give its number or status and who approves next.
 
 ## Output format
 One line: what was done or found, its number and its status. Then what happens next and who has

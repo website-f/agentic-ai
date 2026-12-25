@@ -652,6 +652,8 @@ SAYS = {
     "all types: api/renewals",
     "api/leave": "leave that was asked for; the days somebody has left: "
     "api/people/<name, or me>/profile, part leave.balances",
+    "api/org/chart": "who reports to whom, and not everybody is in it; the staff of one company, "
+    "to list or count: api/companies/<its name>/people, where person.role is office or guard",
 }
 
 # The question is about all of them: "staf ikut syarikat", "which company has the most ...".

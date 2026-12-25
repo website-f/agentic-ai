@@ -66,6 +66,20 @@ _INPUT_BEFORE = re.compile(
     re.IGNORECASE,
 )
 _INPUT_AFTER = re.compile(r"^\s+(ini|itu|tersebut|yang\s+dilampirkan|attached)\b", re.I)
+# P218: "jangan buat fail", "no need for a PDF", "don't make a file": the text itself is wanted.
+_NOT = (
+    r"\b(?:do\s+not|don'?t|no\s+need\s+(?:to|for)|without|jangan|usah|tanpa|"
+    r"(?:tak|tidak)\s*(?:perlu|payah|nak|mahu))\s+(?!lupa|forget)"
+)
+_NOT_BEFORE = re.compile(rf"(?:{_NOT}|\b(?:not|bukan)\s+)(?:[\w-]+\s+){{0,3}}$", re.IGNORECASE)
+_NO_FILE = re.compile(
+    rf"{_NOT}(?:(?:mak|creat|generat|produc|sav)(?:e|ing)\s+|"
+    r"(?:buat|hasil|jana|sedia|simpan)(?:kan)?\s+)?"
+    r"(?:(?:an?|any|another|separate|apa-apa|sebarang)\s+)*"
+    r"(?:files?|fail|documents?|dokumen|attachments?|lampiran)\b(?!\s+(?:number|name|no)\b)"
+    r"|\bno\s+(?:files?|attachments?)\b(?=\s*(?:please|needed|[.,;!)]|$))",
+    re.IGNORECASE,
+)
 _LINK = re.compile(r"/api/files/([A-Za-z0-9_-]+)/download")
 _FILE_NAME = re.compile(r"([^\s\[\]()/|:*?\"<>]+(?:[ ][^\s\[\]()/|:*?\"<>]+)*\.([A-Za-z0-9]{2,5}))")
 _MD_LINK = re.compile(r"\[([^\]\n]+)\]\((/api/files/[A-Za-z0-9_-]+/download[^)\s]*)\)")
@@ -112,6 +126,7 @@ def _is_input(text: str, m: re.Match[str]) -> bool:
     return bool(
         _INPUT_BEFORE.search(text[max(0, m.start("f") - 30) : m.start("f")])
         or _INPUT_AFTER.match(text[m.end("f") : m.end("f") + 25])
+        or _NOT_BEFORE.search(text[max(0, m.start("f") - 50) : m.start("f")])
     )
 
 
@@ -129,6 +144,11 @@ def wanted(text: str) -> list[str]:
     if _TABLE_ASK.search(text) and not {"xlsx", "csv"} & set(kinds):
         kinds.append("table")
     return kinds
+
+
+def no_file(text: str) -> bool:
+    """The request says to write it in the answer and make no file (and asks for none)."""
+    return bool(_NO_FILE.search(text or "")) and not set(wanted(text)) - {"table"}
 
 
 @dataclass

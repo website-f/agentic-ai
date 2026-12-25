@@ -416,6 +416,9 @@ async def test_what_was_read_in_prima_is_not_kept(client, llm, temporal):
         return asked
 
     assert await learned("prima_find", "prima_read") == 0
+    # P218: how it is done was looked up on the way ("Zuhana has 8 days left" was kept).
+    how = ("use_skill", "update_plan", "prima_guide", "find_sop", "search_library")
+    assert await learned(*how, "prima_read") == 0
     assert await learned("prima_read", "read_file") == 1  # a file as well
     assert await learned("prima_read", person="We renew with ABC from now on.") == 1
     assert await learned() == 1  # nothing was read: its own words
@@ -434,9 +437,9 @@ async def test_a_chat_about_prima_keeps_only_what_the_person_said(client, llm):
             s = ChatSession(workspace_id=a.workspace_id, agent_id=a.id, user_id=who)
             db.add(s)
             await db.flush()
-            runtime._add(
-                db, a, "user", session_id=s.id, content="Which licences end? We use ABC now."
-            )
+            # Its own words each time: the same question is not asked of the model again.
+            asked = f"Which licences end? We use ABC now. ({s.id})"
+            runtime._add(db, a, "user", session_id=s.id, content=asked)
             await db.flush()
             for i, name in enumerate(tools):
                 runtime._add(
@@ -453,12 +456,18 @@ async def test_a_chat_about_prima_keeps_only_what_the_person_said(client, llm):
         llm.say('{"facts": []}')
         async with SessionLocal() as db:
             assert await learn.learn_from_chat(db, last) is not None
-        return llm.requests[-1]["messages"][-1]["content"]
+        read = llm.requests[-1]["messages"][-1]["content"]
+        assert asked in read
+        return read
 
     read = await read_by_the_memory("prima_find", "prima_read")
     assert "We use ABC now" in read and "Six end" not in read
     read = await read_by_the_memory("read_file")
     assert "We use ABC now" in read and "Six end" in read
+    # P218: the model talking, or the office's own guides ("I can help you with reports").
+    for tools in ((), ("prima_guide", "search_library", "who_handles")):
+        read = await read_by_the_memory(*tools)
+        assert "We use ABC now" in read and "Six end" not in read
 
 
 def test_what_the_office_knew_already_is_not_learned_again():

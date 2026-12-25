@@ -4,12 +4,13 @@ import pytest
 from sqlalchemy import func, select, text
 
 from agentic.agents import dispatch, runtime
+from agentic.agents.tools import TOOLS, ToolContext
 from agentic.brain.recall import recall_block
 from agentic.core.db import SessionLocal
 from agentic.documents import service
 from agentic.knowledge import search as library
 from agentic.knowledge.chunker import TARGET, chunk_text
-from agentic.models import Agent, KnowledgeChunk
+from agentic.models import SOP, Agent, KnowledgeChunk, Workspace
 
 from .conftest import csrf
 from .test_agents import llm, messages, new_agent, new_task, office, temporal  # noqa: F401
@@ -359,6 +360,16 @@ async def test_find_sop_uses_hybrid_search_and_scope(client, llm, temporal):  # 
         from agentic.teams.colleague import find_sops
 
         out = await find_sops(db, agent, "supplier visitor book")
+        # P218: search_library names a procedure by its id and says to read it with that.
+        ws = await db.get(Workspace, agent.workspace_id)
+        ctx = ToolContext(db=db, agent=agent, workspace=ws, task=None)
+        ids = dict((await db.execute(select(SOP.title, SOP.id))).all())
+        (await db.get(SOP, ids["Payment run"])).status = "draft"
+        await db.flush()
+        read = TOOLS["read_file"].handler
+        assert "in the visitor book" in await read(ctx, {"file_id": ids["Supplier visits"]})
+        for other in (ids["Payment run"], "sp_none"):
+            assert (await read(ctx, {"file_id": other})).startswith("Error: no such procedure")
     assert "Supplier visits (v1)" in out and "<<<" in out
     assert "Payment run" not in out  # another department's SOP
 

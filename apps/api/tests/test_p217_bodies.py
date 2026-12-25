@@ -263,6 +263,22 @@ async def test_a_name_will_do_for_an_id_and_two_of_them_are_asked_about(sent):
     assert "there is no person 'Zulu'" in wrong
 
 
+async def test_a_central_employer_goes_by_its_name_too():
+    """P218: the staff of Goodwill were counted on the org chart (51), not from their records
+    (42): Prima does not list the central employers among a person's companies."""
+    from agentic.agents.prima_tools import _called
+
+    async def ask(path, *_, **__):
+        me = {"user": {}, "companies": [{"id": "co-eagle-999", "name": "Eagle 999 Sdn Bhd"}]}
+        return prima.Answer(200, "application/json", json.dumps(me).encode())
+
+    assert await _called(ask, "company", "Goodwill Empire") == {
+        "goodwill": "Goodwill Empire Sdn Bhd"
+    }
+    assert await _called(ask, "company", "Eagle 999") == {"co-eagle-999": "Eagle 999 Sdn Bhd"}
+    assert "api/companies/<its name>/people" in routes.hint("berapa staf ada di Eagle 999?")
+
+
 async def test_a_sign_in_without_a_staff_record_is_told_before_anyone_is_asked(sent, monkeypatch):
     """Live, 25 Dec 2026: 40 of 251 accounts. A person said yes, then Prima "Person not found"."""
     call = prima.call

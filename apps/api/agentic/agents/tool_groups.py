@@ -30,6 +30,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
+from . import deliverable
+
 OPEN = "open_tools"
 FEW = 30  # an agent with no more tools than this is shown all of them
 
@@ -504,6 +506,20 @@ class Kit:
         return "In your list now. " + "; ".join(lines)
 
 
+# P218: asked for no file: without these the text is written in the answer. Changing or
+# converting a file somebody gave stays.
+MAKERS = frozenset(
+    "make_document draft_document export_document make_report make_dashboard_report "
+    "make_spreadsheet".split()
+)
+
+
+def _for(offered: list[dict[str, Any]], text: str) -> list[dict[str, Any]]:
+    if not deliverable.no_file(text):
+        return offered
+    return [t for t in offered if name_of(t) not in MAKERS]
+
+
 def kit(
     offered: list[dict[str, Any]],
     text: str,
@@ -516,7 +532,7 @@ def kit(
     """The tools for one chat message. `text`: the request (with the message before it when it
     is a short follow-up); `forms`: deliverable.wanted; `used`: the tools this conversation used
     lately; `notes`: the skill and the hints that come with the request."""
-    k = Kit(offered)
+    k = Kit(_for(offered, text))
     k.add(*groups_for(text))
     if attached:
         k.add("files")
@@ -542,7 +558,7 @@ def for_task(
     it); `trade`: the tools this agent was made for (a web operator's browser). Worked out again
     at each step from what is stored, so a step that starts on another worker has the same
     list."""
-    k = Kit(offered, task=True)
+    k = Kit(_for(offered, text), task=True)
     if not k.narrow:
         return k
     k.add_for(trade)
