@@ -109,6 +109,9 @@ def test_a_record_is_put_the_way_prima_takes_it(path, body, right):
         ("api/act/field-checks", {"observed": [{"step": "count"}]}, ["in observed 1: it needs"]),
         ("api/am/office/repairRequest", {"damageType": "aircond", "description": "Leaking"},
          ["it needs photos; Prima refuses it without the file: ask the person to attach it"]),
+        # an empty list is no photo (live, 25 Dec 2026: the AI sent one to get past this)
+        ("api/am/office/repairRequest", {"damageType": "aircond", "description": "x", "photos": []},
+         ["it needs photos"]),
         # a colleague's PIN and Prima's own camera: the person's own work
         ("api/arms/movements/mv-1/return", {"roundsReturned": 6}, ["witness: a PIN, only its"]),
         ("api/ammo/am-1/count", {"counted": 6}, ["so the person does this one in Prima"]),
@@ -312,6 +315,24 @@ async def test_the_finder_gives_the_address_of_the_step(sent):
     assert "aircond" in row["takes"] and "photos: document[]" in row["takes"]
     assert "repairConfirm" in row["other_steps"] and "steps" not in row and len(out) < 9_000
     assert "onBehalf" not in out  # a board member's answer is not given here
+
+
+async def test_a_made_up_address_is_answered_with_the_right_one(sent):
+    """The small model sends its record to an address it made up; what it says about the record
+    finds the right one, with its fields, and nobody is asked yet."""
+    from agentic.agents.prima_tools import wrong_record
+
+    args = {"path": "api/assets/repairs", "body": {"issue": "Leaking"}}
+    why = "Report the leaking air conditioner in the HQ meeting room on 25 December 2026"
+    out = await wrong_record(CTX, args | {"why": why})  # type: ignore[arg-type]
+    assert out.startswith(
+        "Error: nothing was sent and nobody was asked yet: Prima has no POST api/assets/repairs. "
+        "What may do it:\n"
+    )
+    assert '"path": "api/am/office/repairRequest"' in out and "photos: document[]" in out
+    assert len(out) < 4_500 and sent == []
+    # It says nothing about the record: the addresses near it, as before.
+    assert "Near it: " in await wrong_record(CTX, args | {"why": "x"})  # type: ignore[arg-type]
 
 
 def test_the_address_of_every_step_leads_back_to_it():

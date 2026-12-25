@@ -257,11 +257,16 @@ _NOTHING = ("unknown", "Record<string, unknown>")
 
 
 async def _find(ctx: ToolContext, args: dict[str, Any]) -> str:
-    rows = routes.find(str(args.get("query") or ""), str(args.get("method") or ""))
-    if not rows:
+    out = _rows(str(args.get("query") or ""), str(args.get("method") or ""))
+    if not out:
         return "No Prima action matches. Try other words (leave, claim, attendance, pay...)."
-    asked = str(args.get("query") or "")
-    near = [*rows[:5], *[r for r in rows if r["method"] == "POST"][:3]]  # what they give or take
+    return "[" + ",\n".join(out) + "]"
+
+
+def _rows(asked: str, method: str = "", limit: int = 12) -> list[str]:
+    """The actions that fit, one line each, the first ones with what they give or take."""
+    rows = routes.find(asked, method, limit)
+    near = [*rows[:5], *[r for r in rows if r["method"] == "POST"][:3]]
     out = []
     for r in rows:  # which of them has what is asked, and what it is called
         path, steps = str(r["path"]), list(r.get("steps") or [])  # type: ignore[call-overload]
@@ -278,7 +283,7 @@ async def _find(ctx: ToolContext, args: dict[str, Any]) -> str:
             if more := bodies.beside(str(r["path"]), steps):
                 row["other_steps"] = more
         out.append(json.dumps(row, ensure_ascii=False))
-    return "[" + ",\n".join(out) + "]"
+    return out
 
 
 async def _read(ctx: ToolContext, args: dict[str, Any]) -> str:
@@ -365,6 +370,11 @@ async def _ready(
     path, query = _address(args.get("path"))
     body = args.get("body") or {}
     if nowhere := _nowhere("POST", path):
+        # An address made up: its own words for the record find the right one, one step sooner.
+        why = str(args.get("why") or "")
+        if len(why.split()) > 2 and (fits := _rows(why, "POST", 3)):
+            nowhere = f"Prima has no POST {path}. What may do it:\n" + "\n".join(fits)
+            nowhere += "\nprima_find finds others"
         raise ValueError(nowhere.removeprefix("Error: "))
     companies = await _companies(ctx)
     body = _with_ids(body, {name.lower(): i for i, name in companies.items()})

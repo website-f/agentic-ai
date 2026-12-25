@@ -187,11 +187,11 @@ _WORD = re.compile(r"[a-z0-9]+")
 # 269 everyday words ("cuti", "uniform", "resign") found nothing here, so the AI gave up.
 _CALLED = {
     "leave": "cuti, mc, sakit, time off, day off, staff on leave, staff are on leave, staf yang "
-    "cuti, staf cuti",
+    "cuti, staf cuti, leave request, permohonan cuti",
     "attendance": "kehadiran, hadir, thumbprint, cap jari, punch card, punch",
     "clock in": "punch, punch in, masuk kerja, clock in",
     "clock out": "punch out, balik kerja, clock out",
-    "remote": "work from home, wfh, bekerja dari rumah, kerja dari rumah",
+    "remote": "work from home, wfh, bekerja dari rumah, kerja dari rumah, remote work",
     "flex": "flexible, flexi, waktu anjal, waktu kerja anjal",
     "overtime": "kerja lebih masa, lebih masa, ot",
     "time slips": "slip masa",
@@ -206,6 +206,7 @@ _CALLED = {
     "loans": "pinjaman",
     "cash": "wang, tunai, wang ketibaan",
     "leaver": "resign, resignation, letak jawatan, berhenti kerja, leaving",
+    "resigned": "resign, resignation, letak jawatan, berhenti kerja",
     "movements": "kenaikan pangkat, promotion, pertukaran, transfer",
     "discipline": "disiplin, warning, amaran, misconduct, show cause",
     "training": "latihan, kursus, course",
@@ -227,7 +228,8 @@ _CALLED = {
     "cases": "kes, insiden, incident, aduan, complaint, kemalangan, accident, barang hilang",
     "requests": "permohonan, polis, police, baiki, repair, pembaikan, maintenance, "
     "penyelenggaraan, bekalan pejabat, office supplies, stationery, alat tulis, seragam",
-    "purchasing requests": "pembelian, purchase, beli, buy, pembekal, supplier, stor, store",
+    "purchasing requests": "pembelian, purchase, beli, buy, stor, store",
+    "suppliers": "pembekal, supplier, vendor",
     "purchasing": "purchase request, permohonan pembelian",
     "it act": "pembelian it",
     "items": "seragam, barang, peralatan, equipment, kit, warranty, waranti, jaket kalis peluru, "
@@ -238,7 +240,8 @@ _CALLED = {
     "head": "approve, lulus, luluskan",
     "fleet": "kenderaan, vehicle, car, kereta, van, lorry, lori, minyak, fuel, petrol, diesel, "
     "saman, summons, servis",
-    "fleet requests": "book vehicle, book car, tempah kereta, tempah kenderaan",
+    "fleet requests": "book vehicle, book car, tempah kereta, tempah kenderaan, book company car, "
+    "book company vehicle, pinjam kereta",
     "fleet records": "saman, summons",
     "assets": "aset, sewa, rent, penyewa, tenant, baiki, repair, pembaikan, maintenance, "
     "penyelenggaraan, resort, dusun, property",
@@ -330,11 +333,16 @@ _STARTS = frozenset("report lapor laporkan request minta".split())
 _NOT_STARTED = frozenset("for of on by from to untuk bagi tentang mengenai".split())  # "report for"
 # Something new goes into one of Prima's record forms (a vehicle, a site, a licence...).
 _NEW = frozenset("add create register tambah daftar masukkan".split())
+_PUT = frozenset("record rekod make buat".split())  # to put it into Prima, whatever it is
 # Words that say nothing about which action is meant.
 _EMPTY = frozenset(
     "a all an and any are at be by can dan di do ending for from get give hari how i in ini is it "
     "ke letter list many me mana my need new of on or our please saya see senarai show siapa soon "
-    "the this to today untuk view waiting want what when which who with yang".split()
+    "the this to today untuk view waiting want what when which who with yang rm named dated "
+    "tomorrow yesterday esok semalam monday tuesday wednesday thursday friday saturday sunday "
+    "isnin selasa rabu khamis jumaat sabtu ahad january february march april may june july august "
+    "september october november december januari februari mac mei jun julai ogos oktober "
+    "disember".split()
 )
 # Something is to be recorded, not read. Weak words: "issue a uniform" is about uniforms.
 _DOING = frozenset(
@@ -404,7 +412,7 @@ def _known() -> Counter[str]:
 
 def _lead(query: str) -> tuple[str, str]:
     """A request without its polite words, and the verb it starts with ("" when it has none)."""
-    q = _ASK_FOR.sub("apply for ", _POLITE.sub("", query.lower()).strip())
+    q = _ASK_FOR.sub("apply ", _POLITE.sub("", query.lower()).strip())
     first, then = [*_WORD.findall(q), "", ""][:2]
     if (
         not then
@@ -437,7 +445,7 @@ _POLITE = re.compile(
     r"^(?:(?:please|pls|kindly|help me|help|can you|could you|i want to|i need to|i would like to|"
     r"tolong|sila|boleh|saya|nak|mahu|ingin|perlu)\s+)+"
 )
-_ASK_FOR = re.compile(r"^(?:ask|asking|request|requesting) for ")
+_ASK_FOR = re.compile(r"^(?:(?:ask|asking|request|requesting|apply|applying) for|mohon untuk) ")
 _PURPOSE = re.compile(r"\b(?:for|to get|untuk) (?:approval|kelulusan)\b")
 
 
@@ -540,9 +548,9 @@ def find(query: str, method: str = "", limit: int = 12) -> list[dict[str, object
         asked.append((w, [(x, 1.0) for x in own] + [(x, 0.9) for x in _others(ways)]))
     # A request starts with its verb: "return an office key", "submit my claim".
     ways = [frozenset([_one(lead)]), *_said().get((_one(lead),), [])] if lead else []
-    ways = [] if lead in _STARTS | _NEW else [*ways, *_others(ways)]
+    ways = [] if lead in _STARTS | _NEW | _PUT else [*ways, *_others(ways)]
     verb = {w for way in ways if len(way) == 1 for w in way}
-    said = {w for _, ways in asked for way, _ in ways for w in way} | verb
+    said = {w for _, ways in asked for way, _ in ways for w in way} | verb | {_one(lead)}
 
     def score(head: frozenset[str], doc: frozenset[str]) -> float:
         # What the action is (its path and name) counts most, its description less, a part-word

@@ -168,6 +168,8 @@ def test_where_a_record_stands_is_no_memory():
         "The user's leave request was not officially recorded in Prima.",
         "Permohonan cuti Ali telah dihantar pada 3 Dis 2026.",
         "The leave request is still pending approval.",
+        "The repair request could not be recorded in Prima because a photo is required.",
+        "Cuti Ali tidak dapat direkodkan dalam Prima.",
     ):
         assert proof.status_only(text), text
     for text in (  # rules and decisions stay

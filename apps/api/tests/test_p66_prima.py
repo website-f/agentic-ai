@@ -277,12 +277,25 @@ def _methods(text: str) -> dict[str, str]:
     return {m.group(1): m.group(0) for m in found}
 
 
+def test_a_whole_sentence_finds_the_action():
+    """Dates, names and "record" say nothing about which action is meant."""
+    for said, path in [
+        ("Record annual leave for 14 to 15 January 2027 for family matters", "api/leave"),
+        ("Book the company car to Melaka on Friday", "api/fleet/requests"),
+        ("Approve the leave request of Ali", "api/leave/:id/decide"),
+        ("Apply for remote work on Monday", "api/me/remote/apply"),
+        ("Add a new supplier", "api/purchasing/:companyId/suppliers"),
+        ("Rekod tuntutan parkir RM25 bertarikh 20 Disember", "api/claims"),
+    ]:
+        assert routes.find(said, "POST", 3)[0]["path"] == path, said
+
+
 @pytest.mark.skipif(not PRIMA_CORE.is_dir(), reason="apps/prima not in this checkout")
 def test_the_boards_only_read():
     """The AI opens these without a person's yes although Prima takes them with a POST, so nothing
     they run may write: looked for in the method and in all it calls in its own class."""
     assert set(BOARD_CODE) == set(routes.BOARDS)
-    writes = re.compile(r"(?:store|tx)\.(?!(?:get|list|hasTable)\()\w+")
+    writes = re.compile(r"(?:store|tx)\.(?!(?:get|list|hasTable)\b)\w+")
     # What they ask of Prima's main service: who may see what, and the holidays.
     asks = {"itHolidays", "authorityGrants", "fwRoleFor", "visibleCompanyIdsOf", "ssPurRole"}
     for page, name in BOARD_CODE.items():

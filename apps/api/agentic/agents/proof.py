@@ -249,7 +249,9 @@ _STANDS = re.compile(
     r"\b(?:has|have|was|were)\s+(?:not\s+)?(?:yet\s+)?(?:been\s+)?(?:\w+ly\s+)*"
     r"(?:recorded|submitted|sent|e-?mailed|filed|lodged)\b"
     r"|\bis\s+(?:(?:not|now|still|currently|yet|already)\s+)*(?:recorded|submitted|pending|awaiting|waiting)\b"
-    r"|\b(?:telah|sudah|belum)\s+(?:berjaya\s+)?(?:direkod\w*|dihantar)\b|\bmenunggu\s+kelulusan\b",
+    r"|\bcould\s*(?:not|n['\u2019]t)\s+be\s+(?:recorded|submitted|sent|e-?mailed|filed|lodged)\b"
+    r"|\b(?:telah|sudah|belum|tidak\s+dapat)\s+(?:berjaya\s+)?(?:direkod\w*|dihantar)\b"
+    r"|\bmenunggu\s+kelulusan\b",
     re.IGNORECASE,
 )
 _RECORD = re.compile(

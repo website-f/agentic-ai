@@ -21,8 +21,8 @@ from . import routes
 Fields = dict[str, str]
 DOCUMENT = "document"
 FILE_FIRST = (
-    "Prima refuses it without the file: ask the person to attach it (do not offer to go on "
-    "without it), then give its file id"
+    "Prima refuses it without the file: ask the person to attach it (ask_human in a task; do not "
+    "offer to go on without it), then give its file id"
 )
 UUID4 = "uuid"  # a number for this one request, so it is not recorded twice: made here
 # What only the person can give, in Prima itself: never asked for by an AI.
@@ -264,7 +264,8 @@ def _fit(fields: Fields, body: dict[str, Any]) -> tuple[dict[str, Any], list[str
     for name, kind in kinds.items():
         if kind == UUID4 and (f"{name}?" not in fields or right.get(name)):
             right[name] = _uuid(right.get(name))
-    need = [n for n in fields if not n.endswith("?") and right.get(n) is None]
+    empty = [n for n, kind in kinds.items() if kind.startswith(DOCUMENT) and right.get(n) == []]
+    need = [n for n in fields if n in empty or not n.endswith("?") and right.get(n) is None]
     for name in [n for n in need if _by_hand(n, kinds[n])]:
         need.remove(name)
         wrong.append(f"{name}: {_by_hand(name, kinds[name])}, so the person does this one in Prima")
