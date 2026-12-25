@@ -421,6 +421,21 @@ def _new_here(page: str, ans: client.Answer, look: dict[str, Any]) -> str:
     )
 
 
+def _clocked_in(page: str, text: str) -> str:
+    """How many came in, added up: "out" and "in" are both of them, and a small model that had to
+    add the two numbers got it wrong."""
+    if page != "api/staff-clock":
+        return text
+
+    def beside(line: re.Match[str]) -> str:  # by company: "Goodwill,9,out 4; not_in 3; in 2"
+        n = re.findall(r"\b(?:in|out) (\d+)", line[0])
+        return f"{line[0]}; clocked in {sum(map(int, n))}"
+
+    text = re.sub(r"(?m)^.*\b(?:in|out) \d+.*$", beside, text)
+    n = re.findall(r"(?m)^(?:in|out),(\d+)", text) if "\nstatus,rows" in text else []
+    return f"{text}\nclocked in (in and out together),{sum(map(int, n))}" if len(n) == 2 else text
+
+
 async def _read(ctx: ToolContext, args: dict[str, Any]) -> str:
     q = args.get("query") or {}
     if not isinstance(q, dict):
@@ -497,7 +512,7 @@ async def _read(ctx: ToolContext, args: dict[str, Any]) -> str:
         return f"Error: Prima answered, but {e}. Nothing was looked up. Other pages: {others}."
     except NoSuch as e:
         return f"Error: Prima answered, but {e}."
-    return _said("GET", path, ans, text, note)
+    return _said("GET", path, ans, _clocked_in(page, text), note)
 
 
 # Whose record an id in a body is, by the name of its field: a name will do there too.

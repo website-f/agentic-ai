@@ -272,7 +272,8 @@ async def test_through_the_tool(monkeypatch):
     answer("api/staff-attendance", staff())
     read = TOOLS["prima_read"].handler
     out = await read(ctx, {"path": "api/staff-attendance", "query": {"month": "2026-12"}})
-    assert out.startswith("Prima GET api/staff-attendance (200):\n{") and "rows: 291 rows" in out
+    assert out.startswith("Prima GET api/staff-attendance (200; a whole month of every office")
+    assert "):\n{" in out and "rows: 291 rows" in out
     assert asked[-1]["query"] == "month=2026-12"
     # Sent to the model as it is, never shortened a second time.
     assert compress.prepare(out * 5, tool="prima_read", query="who is late", message_id=1) == {}
@@ -560,8 +561,16 @@ async def test_leave_left_stands_in_the_person_s_file(asked, monkeypatch):
     assert "who clocked in that day is both together" in routes.hint(q)
     for q in ("Siapa paling banyak tugasan yang belum siap?", "Who has the most open tasks?"):
         assert routes.hint(q).startswith("api/work/summary (departments: overdue is how many"), q
-    for q in ("Who came in the latest on 24 December 2026?", "Siapa paling lambat hari ini?"):
+    for q in (
+        "Who came in the latest on 24 December 2026?",
+        "Siapa paling lambat hari ini?",
+        "How many staff came to work on 22 December 2026?",  # it opened the page of the month
+        "Berapa ramai hadir kerja semalam?",
+    ):
         assert routes.hint(q).startswith("api/staff-clock (query: date; office staff"), q
+    month = routes.hint("Kehadiran staf bulan ini?")
+    assert month.startswith("api/staff-attendance (query: month; a whole month of every office")
+    assert "one day (who came in, who was late, who did not come): api/staff-clock" in month
     for q in ("What are my tasks today?", "Apa tugasan saya hari ini?"):
         assert routes.hint(q).startswith("api/me/work (the tasks of the person asking"), q
     assert routes.find("jawatan kosong", "GET")[0]["path"] == "api/vacancies"
@@ -821,6 +830,33 @@ async def test_somebody_s_tasks_go_by_their_sign_in(asked, monkeypatch):
         assert "2 match" in await _read(**look)
         out = await TOOLS["prima_read"].handler(ctx, look)
         assert "1 match" in out and "IT Executive" in out and "Clerk" not in out, search
+
+
+async def test_who_clocked_in_is_added_up(asked, monkeypatch):
+    """Live: the table had "out" and "in", and the model added the two up wrong."""
+    first = prima.call
+    states = ["out"] * 7 + ["in"] * 6 + ["not_in"] * 9
+    rows = [
+        {"name": f"N{i}", "status": s, "company": "AB"[i % 2], "hours": {"late": i % 3 == 0}}
+        for i, s in enumerate(states)
+    ]
+
+    async def clock(db, *, path, **kw):
+        if path == "api/staff-clock":
+            return prima.Answer(200, "application/json", json.dumps({"rows": rows}).encode())
+        return await first(db, path=path, **kw)
+
+    monkeypatch.setattr(prima, "call", clock)
+    look = {"path": "api/staff-clock", "query": {"date": "2026-12-24"}}
+    out = await _read(**look, count_by="status", fields="name,status")
+    assert "\nout,7\nin,6\n" in out and out.endswith("\nclocked in (in and out together),13")
+    out = await _read(**look, count_by="company")
+    assert "\nA,11,out 4; not_in 4; in 3; clocked in 7\n" in out
+    assert out.endswith("; clocked in 13")
+    assert "; clocked in 13" in await _read(**look, count_by="hours.late")
+    out = await _read(**look, search="status=not_in", count_by="status")
+    assert "together)," not in out and "clocked in 0" not in out
+    assert "clocked in (" not in await _read(**look, search="N1", fields="name,status")
 
 
 async def test_leave_without_a_start_day_is_said_to_be_the_least(asked, monkeypatch):

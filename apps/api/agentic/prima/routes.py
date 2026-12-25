@@ -300,7 +300,8 @@ _CALLED = {
     "finance director, general manager, company manager, hr manager",
     "staff clock": "lewat, lambat, late, came in, come in, arrived, datang kerja, clocked in, not "
     "clocked in, signed in, belum masuk, belum clock in, dah clock in, sudah clock in, tak clock "
-    "in, yang clock in, clock in hari ini, clock in today, belum punch",
+    "in, yang clock in, clock in hari ini, clock in today, belum punch, came to work, come to "
+    "work, at work, hadir kerja, datang bekerja, datang pejabat",
     "alerts mine": "my approval, my approvals, kelulusan saya, my to do, notifications, notifikasi",
     "finance": "bayaran, payment, invois, e invoice, e invois, bajet, budget, bank, sst",
     "fwm cost": "kos, levi, levy",
@@ -665,8 +666,11 @@ SAYS = {
     "name>; not everybody is in it: the staff of one company, to list or count: "
     "api/companies/<its name>/people, where person.role is office or guard",
     "api/staff-clock": "office staff on one day; status in is clocked in and not out since, out "
-    "is clocked in and out again: who clocked in that day is both together; not_in never did; "
+    "is clocked in and out again: who clocked in that day is both together (count_by gives it "
+    "added up); not_in never did; "
     "who was late: hours.late=true, by hours.lateMin minutes; came in at clock.in.capturedAt",
+    "api/staff-attendance": "a whole month of every office staff; one day (who came in, who was "
+    "late, who did not come): api/staff-clock with query date",
     "api/me/work": "the tasks of the person asking: open (title, dueAt, and state: open, overdue "
     "or returned; late there means that more time was asked for), waitingReview, recentDone",
     "api/work/people/:id": "overdue is how many tasks are past their day; in tasks each one's "
