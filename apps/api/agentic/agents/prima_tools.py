@@ -29,8 +29,11 @@ from typing import Any
 from urllib.parse import parse_qsl, unquote, urlencode
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import select
+
+from ..models import Branch
 from ..prima import client, routes
-from ..prima.brief import NoList, NoSuch, brief
+from ..prima.brief import NoField, NoList, NoSuch, brief
 from ..prima.client import PrimaError
 from .tools import Tool, ToolContext, _threat_note
 
@@ -113,6 +116,15 @@ async def _ids(ask: Ask, method: str, path: str) -> tuple[str, str]:
         parts[i], full = next(iter(found.items()))
         said.append(f"{full} is {parts[i]}")
     return "/".join(parts), "; ".join(said)
+
+
+async def _companies(ctx: ToolContext) -> dict[str, str]:
+    """What each Prima company is called: many answers have only its id (merdeka: 6 people)."""
+    ids = (ctx.workspace.settings or {}).get(client.COMPANIES_KEY) or {}
+    rows = await ctx.db.execute(
+        select(Branch.id, Branch.name).where(Branch.workspace_id == ctx.workspace.id)
+    )
+    return {ids[b]: name for b, name in rows if b in ids}
 
 
 def _nowhere(method: str, path: str) -> str:
@@ -229,6 +241,10 @@ async def _find(ctx: ToolContext, args: dict[str, Any]) -> str:
     rows = routes.find(str(args.get("query") or ""), str(args.get("method") or ""))
     if not rows:
         return "No Prima action matches. Try other words (leave, claim, attendance, pay...)."
+    asked = str(args.get("query") or "")
+    for i, r in enumerate(rows[:5]):  # which of them has what is asked, and what it is called
+        if r["method"] == "GET" and (has := routes.holds(str(r["path"]), asked)):
+            rows[i] = {**r, "holds": has}
     return json.dumps(rows, ensure_ascii=False, indent=1)
 
 
@@ -274,11 +290,15 @@ async def _read(ctx: ToolContext, args: dict[str, Any]) -> str:
     if ans.status >= 400:
         return _said("GET", path, ans, _shown(ans, {}), note)
     look["search"] = ", ".join(x for x in (look["search"], rest) if x)
+    look["names"] = await _companies(ctx)
     try:  # a page can be a million letters: not on the event loop
         text = await asyncio.to_thread(_shown, ans, look)
     except NoList:
-        text = await asyncio.to_thread(_shown, ans, {"part": look["part"]})
+        text = await asyncio.to_thread(_shown, ans, {k: look[k] for k in ("part", "names")})
         note = "; ".join(x for x in (note, "one record: nothing to search or count") if x)
+    except NoField as e:  # not the page meant, or not its word: say both, or it is "none"
+        others = routes.near(path, "GET", f"{look['search']} {look['count_by']}")
+        return f"Error: Prima answered, but {e}. Nothing was looked up. Other pages: {others}."
     except NoSuch as e:
         return f"Error: Prima answered, but {e}."
     return _said("GET", path, ans, text, note)

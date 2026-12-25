@@ -16,6 +16,11 @@ COMPANIES = ["Maju Security Sdn Bhd", "Lain Guard Sdn Bhd", "Eagle Test Sdn Bhd"
 STATUS = ["in", "in", "in", "off", "left"]
 
 
+async def _named(ctx) -> dict[str, str]:
+    """What the office calls Prima's companies."""
+    return {"co-eagle-999": "Eagle 999 Sdn Bhd", "merdeka": "Merdeka Network Sdn Bhd"}
+
+
 def staff(n: int = 291) -> dict:
     """The shape of Prima's attendance sheet: a row a person, with 31 days inside it."""
     return {
@@ -44,7 +49,8 @@ def test_the_first_look_says_how_many_there_really_are():
     assert len(out) < 4_500  # the page itself: over 300,000
     assert out.startswith('{"month":"2026-12","viewOnly":true,"rows":"<291 rows>"}')
     assert "\nrows: 291 rows\n" in out
-    assert "status: in 175, off 58, left 58" in out and "late: false 250, true 41" in out
+    assert "status: in 175, off 58, left 58" in out
+    assert "late: false 250 (in 150; off 50; left 50), true 41 (in 25; left 8; off 8)" in out
     assert "role=guard" in out and out.count("guard") == 1  # said once, not 291 times
     assert "note" not in out.split("[Short form")[0]  # empty in every row
     assert "1,u-001,Orang 001 bin Ujian,Lain Guard Sdn Bhd,in,false,HQ" in out
@@ -184,6 +190,7 @@ async def test_through_the_tool(monkeypatch):
 
         answers[path] = prima.Answer(status, "application/json", json.dumps(value).encode())
 
+    monkeypatch.setattr("agentic.agents.prima_tools._companies", _named)
     monkeypatch.setattr(prima, "call", call)
     monkeypatch.setattr(prima, "enabled", lambda ws=None: True)
     ctx = SimpleNamespace(
@@ -232,7 +239,8 @@ def test_what_the_first_look_says_first():
     out = brief({"date": "2026-12-25", "rows": rows})
     many = next(x for x in out.split("\n") if x.startswith("how many: "))
     assert "status: not_in 289, in 1, out 1" in many and "clock.id" not in many
-    assert many.endswith("clock.mode: none 289, login 2")  # what few have comes after
+    # what few have comes after, each with how those rows stand
+    assert many.endswith("clock.mode: none 289 (not_in 289), login 2 (in 1; out 1)")
     head = next(x for x in out.split("\n") if x.startswith("#,"))
     assert head == "#,userId,name,company,status"
     assert "more fields: clock.id, clock.at, clock.photo, clock.mode" in out
@@ -290,7 +298,8 @@ def test_the_most_the_latest_and_the_nearest():
     assert brief(page, fields="department,overdue", sort="-overdue").split("\n")[2] == "4,D3,30"
     # Rows shown with a few fields say how many there are of each: nobody counts by eye.
     out = brief(staff(40), fields="name,status").split("\n")
-    assert out[1] == "how many: status: in 24, off 8, left 8"
+    # After the rows, where a small model reads them last and does not count for itself.
+    assert out[-1] == "how many: status: in 24, off 8, left 8"
     # And how they stand, asked or not: 35 good licences in order of date were "expiring".
     assert "how many: status: in 175, off 58, left 58" in brief(staff(), fields="name")
     out = brief(staff(), search="status=off", sort="-userId", fields="userId", limit=2)
@@ -432,6 +441,7 @@ def asked(monkeypatch):
             value, status = {"message": "The staff directory is not switched on."}, 503
         return prima.Answer(status, "application/json", json.dumps(value).encode())
 
+    monkeypatch.setattr("agentic.agents.prima_tools._companies", _named)
     monkeypatch.setattr(prima, "call", call)
     monkeypatch.setattr(prima, "enabled", lambda ws=None: True)
     return seen
@@ -500,6 +510,7 @@ async def test_filters_prima_does_not_take_are_used_on_its_answer(asked):
     assert "match 'status=left, late=True'" in out
     # No field is called that: said, never everyone as if they fitted it.
     out = await _read(path="api/staff-clock", query={"zone": "north"})
+    assert ". Nothing was looked up. Other pages: api/staff-" in out  # nor "there are none"
     assert out.startswith("Error: Prima answered, but there is no field 'zone'. Fields here: ")
     # One record is not searched: it is shown.
     out = await _read(path="api/me", part="companies.1", search="status=active")
@@ -631,3 +642,101 @@ async def test_a_question_prima_answers_comes_with_one_library_excerpt(client, m
     await block("How do I apply for leave?")
     await block("How many lines has this text?")
     assert asked == [1, 3, 3]
+
+
+WORK = {
+    "week": "2026-12-25",
+    "departments": [
+        {"name": "Finance", "people": 9, "due": 20, "overdue": 116},
+        {"name": "Company offices", "people": 99, "due": 50, "overdue": 408},
+        {"name": "ACT", "people": 4, "due": 1, "overdue": 0},
+    ],
+    "talk": [
+        {"userId": f"u-{i}", "name": f"Orang {i}", "title": "Clerk", "reasons": ["late"]}
+        for i in range(40)
+    ],
+}
+
+
+def test_a_status_that_is_a_number_field_of_its_own():
+    """Live, 25 Dec 2026: "which departments have the most overdue work" became status=overdue,
+    count_by department; the page has a list called departments with a number called overdue."""
+    out = brief(WORK, search="status=overdue", count_by="department")
+    assert out.startswith("departments: 3 rows, 2 match 'status=overdue'; by name, 2 different")
+    assert out.split("\n")[1:] == [
+        "name,rows,total overdue",
+        "Company offices,1,408",
+        "Finance,1,116",
+        "ALL,2,524",
+    ]
+    # Every row stands alone (one per department): its own numbers are the answer, not "1 each".
+    out = brief(WORK, count_by="departments", part="departments")
+    assert "name,rows,total people,total due,total overdue\nCompany offices,1,99,50,408" in out
+
+
+def test_words_near_a_field_name_find_it():
+    rows = [
+        {"licence": {"id": f"l-{i}", "type": "KDN", "expiresOn": f"2026-12-{i:02}"}, "status": s}
+        for i, s in enumerate(["DUE", "OK", "OVERDUE", "DUE"], 1)
+    ]
+    out = brief({"rows": rows}, fields="licenseType,expiryDate,status", sort="-expiryDate")
+    assert "#,licence.type,licence.expiresOn,status\n4,KDN,2026-12-04,DUE" in out
+    with pytest.raises(NoSuch, match="there is no field 'colour'"):
+        brief({"rows": rows}, search="colour=red")
+
+
+def test_the_counts_say_how_each_kind_stands():
+    """Live: all 61 licences were given as "expired or expiring", because the counts by type
+    stood beside 35 that were fine."""
+    kinds = ["KDN", "KDN", "SSM", "MOF"]
+    rows = [
+        {"type": kinds[i % 4], "company": f"C{i}", "status": "DUE" if i % 4 == 0 else "OK"}
+        for i in range(24)
+    ]
+    out = brief({"rows": rows}, fields="type,company,status")
+    assert "type: KDN 12 (DUE 6; OK 6), SSM 6 (OK 6), MOF 6 (OK 6)" in out
+
+
+def test_where_a_name_was_found_is_said():
+    """Zuhana's own row was counted among the 25 people under Zuhana."""
+    rows = [{"id": "u-boss-1", "name": "Zuhana Ujian", "managerId": None}]
+    rows += [{"id": f"u-{i:03}", "name": f"Orang {i}", "managerId": "u-boss-1"} for i in range(25)]
+    out = brief({"people": rows}, search="Zuhana")
+    assert out.startswith("people: 26 rows; 'Zuhana' is in managerId of 25, in name of 1\n")
+
+
+async def test_companies_are_read_by_name(asked, monkeypatch):
+    async def call(db, **kw):
+        import json
+
+        rows = [{"id": f"u-{i}", "companyIds": ["merdeka"], "name": f"Orang {i}"} for i in range(6)]
+        return prima.Answer(200, "application/json", json.dumps({"people": rows}).encode())
+
+    monkeypatch.setattr(prima, "call", call)
+    out = await _read(path="api/org/chart", count_by="companyIds")
+    assert "Merdeka Network Sdn Bhd (merdeka),6" in out
+
+
+def test_what_a_page_holds_goes_with_its_address():
+    from agentic.prima import routes
+
+    said = routes.hint("Which three departments have the most overdue work?")
+    assert said.startswith("api/work/summary (holds departments: name, people, due, ")
+    assert "overdue" in said.split(" | ")[0]
+    # Over all companies: a page that opens without choosing one.
+    pages = [x.split(" (")[0] for x in routes.hint("Berapa staf ikut syarikat?").split(" | ")]
+    assert pages[0] == "api/org/chart" and not any("/:" in p for p in pages)
+    # Names that Prima's code gives its fields, nothing else: no person, company, id or day.
+    for path, text in routes._gives().items():
+        assert routes.match("GET", path), path
+        assert re.fullmatch(r"([A-Za-z.]+(: |, |; |$))*", text), (path, text)
+
+
+async def test_the_finder_shows_what_the_first_pages_hold():
+    out = await TOOLS["prima_find"].handler(None, {"query": "overdue work by department"})
+    import json
+
+    rows = json.loads(out)
+    top = next(r for r in rows if r["path"] == "api/work/summary")
+    assert "departments: name, people" in top["holds"]
+    assert sum("holds" in r for r in rows) <= 5

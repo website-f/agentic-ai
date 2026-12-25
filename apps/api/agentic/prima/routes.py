@@ -125,6 +125,13 @@ def catalog() -> tuple[dict[str, object], ...]:
     return tuple(json.loads((Path(__file__).with_name("routes.json")).read_text(encoding="utf-8")))
 
 
+@cache
+def _gives() -> dict[str, str]:
+    """What each page holds: the names of its lists and their fields (collected by shapes.py)."""
+    text = (Path(__file__).with_name("gives.json")).read_text(encoding="utf-8")
+    return dict(json.loads(text))
+
+
 _WORD = re.compile(r"[a-z0-9]+")
 # P217: what people say, in English and Malay, and the word Prima's paths have for it. Prima's own
 # menu search (apps/prima/apps/web/src/nav-words.ts) was the checklist: before this, 201 of its
@@ -214,8 +221,11 @@ _CALLED = {
     "to, report kepada, reporting line, lapor kepada, melapor kepada, penyelia, supervisor, "
     "atasan, bos, boss, ketua jabatan, ketua unit, hod, head of department, staff under, staff are "
     "under, people under, people are under, who is under, staf di bawah, kakitangan di bawah, "
-    "orang di bawah, siapa di bawah, bawahan, anak buah, subordinate, direct report",
-    "staff clock": "lewat, late, clocked in, not clocked in, signed in, belum masuk",
+    "orang di bawah, siapa di bawah, bawahan, anak buah, subordinate, direct report, work at, "
+    "works at, work for, works for, kerja di, bekerja di",
+    "staff clock": "lewat, late, clocked in, not clocked in, signed in, belum masuk, belum clock "
+    "in, dah clock in, sudah clock in, tak clock in, yang clock in, clock in hari ini, clock in "
+    "today, belum punch",
     "alerts mine": "my approval, my approvals, kelulusan saya, my to do, notifications, notifikasi",
     "finance": "bayaran, payment, invois, e invoice, e invois, bajet, budget, bank, sst",
     "fwm cost": "kos, levi, levy",
@@ -286,10 +296,16 @@ def _meant(query: str) -> list[list[frozenset[str]]]:
 @cache
 def _index() -> tuple[tuple[dict[str, object], frozenset[str], frozenset[str]], ...]:
     def words(row: dict[str, object], *keys: str) -> frozenset[str]:
-        raw = re.sub(r"([a-z])([A-Z])", r"\1 \2", " ".join(str(row.get(k, "")) for k in keys))
-        return frozenset(_one(w) for w in _WORD.findall(raw.lower()))
+        # The ":companyId" of an address is a place to fill in, not what the action is about.
+        return _apart(re.sub(r":\w+", "", " ".join(str(row.get(k, "")) for k in keys)))
 
     return tuple((r, words(r, "path", "name"), words(r, "doc")) for r in catalog())
+
+
+def _apart(text: str) -> frozenset[str]:
+    """The single words: staffPay is staff and pay."""
+    raw = re.sub(r"([a-z])([A-Z])", r"\1 \2", text)
+    return frozenset(_one(w) for w in _WORD.findall(raw.lower()))
 
 
 def _fits(way: frozenset[str], head: frozenset[str], doc: frozenset[str]) -> float:
@@ -340,24 +356,51 @@ def match(method: str, path: str) -> dict[str, object] | None:
     return max(fits, key=lambda x: x[0])[1] if fits else None
 
 
-def near(path: str, method: str) -> str:
+def near(path: str, method: str, words: str = "") -> str:
     """The actions a wrong address may have meant ("api/licences" -> api/compliance), or that
-    stand beside one that is switched off."""
-    rows = find(re.sub(r"[^A-Za-z0-9]+", " ", path.removeprefix("api/")), method, 8)
+    stand beside one that is switched off or has not got what was looked for (`words`)."""
+    rows = find(re.sub(r"[^A-Za-z0-9]+", " ", f"{path.removeprefix('api/')} {words}"), method, 8)
     others = [p for r in rows if not (p := str(r["path"])).startswith(path)]
     return ", ".join(others[:4])
 
 
+def holds(path: str, query: str, room: int = 200) -> str:
+    """What a page holds, the lists that the question names first, then its main one:
+    "departments: name, people, due, overdue"."""
+    asked, own = _apart(query), _apart(path.rsplit("/", 1)[-1]) | {"row"}
+
+    def order(text: str) -> tuple[int, bool]:
+        name = text.removeprefix("lists: ").split(": ")[0]
+        return -len(asked & _apart(text)), not own & _apart(name)
+
+    text = "; ".join(sorted(_gives().get(path, "").split("; "), key=order))
+    return text if len(text) <= room else text[:room].rsplit(",", 1)[0] + ", …"
+
+
+# The question is about all of them: "staf ikut syarikat", "which company has the most ...".
+_OVER_ALL = re.compile(
+    r"\b(per|by|each|every|all|which|most|biggest|largest|top|ikut|setiap|semua|mana|paling|terbesar"
+    r"|teramai|terbanyak)\b",
+    re.I,
+)
+
+
 def hint(query: str) -> str:
-    """The pages of Prima that most likely answer this question, to read without looking first."""
+    """The pages of Prima that most likely answer this question, to read without looking first,
+    and what they hold: with the address alone a small model guessed names of fields."""
     if not any(len(ways) > 1 or ways[0] in _things() for ways in _meant(query)):
         return ""
-    rows = find(query, "GET", 3)
-    said = (
-        str(r["path"]) + (f" (query: {', '.join(map(str, q))})" if (q := r.get("query")) else "")
-        for r in rows
-    )
-    return "; ".join(said)
+    rows = find(query, "GET", 8)
+    if _OVER_ALL.search(query):  # not a page of one company (it opened 16 of 67, one by one)
+        rows = [r for r in rows if "/:" not in str(r["path"])] or rows
+    said = []
+    for r in rows[:3]:
+        path, takes = str(r["path"]), r.get("query")
+        about = [f"query: {', '.join(map(str, takes))}"] if takes else []  # type: ignore[call-overload]
+        if has := holds(path, query):
+            about.append(f"holds {has}")
+        said.append(path + (f" ({'; '.join(about)})" if about else ""))
+    return " | ".join(said)
 
 
 if __name__ == "__main__":

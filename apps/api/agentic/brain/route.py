@@ -253,11 +253,21 @@ def _named(query: str) -> str:
     return routes.hint(query)
 
 
+_NUMBERS = re.compile(
+    r"\b(how (many|much)|number of|count|totals?|most|per|berapa|bilangan|jumlah|paling|ikut)\b",
+    re.I,
+)
+
+
 def prima_hint(query: str) -> str:
     """The hint with the pages that most likely answer this question (P217): one step less to
-    find them, and no address made up."""
+    find them, and no address made up. Numbers asked for are to be counted by the tool: a small
+    model that counted the rows it saw was wrong by a few each time."""
     pages = _named(query)
-    return f"{PRIMA_HINT} For this question: {pages}." if pages else PRIMA_HINT
+    if not pages:
+        return PRIMA_HINT
+    count = " Get each number with search and count_by, not by counting rows yourself."
+    return f"{PRIMA_HINT} For this question: {pages}.{count if _NUMBERS.search(query) else ''}"
 
 
 def fit(sections: list[tuple[str, list[str]]], max_chars: int) -> list[tuple[str, list[str]]]:
