@@ -7,10 +7,10 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from openpyxl import load_workbook
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 from agentic.core.db import SessionLocal
-from agentic.models import User
+from agentic.models import PrimaLink, User, Workspace
 from agentic.prima import client as prima
 from agentic.prima import routes
 
@@ -83,6 +83,28 @@ async def test_the_status_of_every_member(client, crew):
         "never",
         "off",
     ]
+
+
+async def test_a_person_with_two_sign_ins_counts_once(client, crew):
+    """The personal email is used, the company one is old: one person, by the one in use."""
+    ids = crew["ids"]
+    async with SessionLocal() as db:
+        ws = (await db.scalars(select(Workspace.id))).first()
+        for n in ("mawar", "teratai"):  # both open Melati's Prima account
+            link = {"workspace_id": ws, "user_id": ids[n], "how": "same", "linked_by": "test"}
+            to = prima.own_account_id(ids["melati"])
+            db.add(PrimaLink(prima_user_id=to, prima_name="Melati", **link))
+        await db.commit()
+    by = {s["user_id"]: s for s in (await client.get("/api/members/status")).json()["items"]}
+    assert by[ids["melati"]]["clock"] == "clocks" and by[ids["mawar"]]["clock"] == "second"
+    # Switched off here and their own Prima account is still open: that one needs a look.
+    assert by[ids["teratai"]]["clock"] == "off"
+    book = load_workbook(
+        io.BytesIO((await client.get("/api/members/status/clock-in.xlsx")).content)
+    )
+    count = {x["Item"].strip(): x["People"] for x in _table(book, "Summary")}
+    assert count["Second sign-ins of the same person (left out of this file)"] == 1
+    assert "Mawar" not in {x["Name"] for x in _table(book, "All staff")}
 
 
 async def test_prima_away_still_shows_the_log_ins(client, crew):

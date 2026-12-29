@@ -58,6 +58,7 @@ const CLOCK: Record<MemberStatusRow['clock'], { text: string; tone: Tone }> = {
   off: { text: 'Cannot: sign-in is off', tone: 'crit' },
   not_needed: { text: 'Not needed', tone: 'neutral' },
   closed: { text: 'Account closed', tone: 'neutral' },
+  second: { text: 'Second sign-in', tone: 'neutral' },
   unknown: { text: 'Not found in Prima', tone: 'unknown' },
 };
 const LOGIN: Record<MemberStatusRow['login'], string> = { signed_in: 'Logged in', never: 'Never logged in', off: 'Sign-in switched off' };

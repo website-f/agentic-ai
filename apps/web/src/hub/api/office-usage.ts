@@ -17,7 +17,7 @@ export type EmailKind = 'personal' | 'company';
 /** P219: one member and the staff clock (kept by Prima) and their log-in (kept here). */
 export interface MemberStatusRow {
   user_id: string;
-  clock: 'clocks' | 'ready' | 'never_signed_in' | 'off' | 'not_needed' | 'closed' | 'unknown';
+  clock: 'clocks' | 'ready' | 'never_signed_in' | 'off' | 'not_needed' | 'closed' | 'second' | 'unknown';
   clock_text: string;
   first_clock_at: string | null;
   last_clock_at: string | null;

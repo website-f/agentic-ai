@@ -11,7 +11,7 @@ Prima's to say (its signed /api/office/clock-status); the sign-ins are the offic
 import io
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Response
@@ -37,7 +37,9 @@ from .signin_usage import (
 
 router = APIRouter(tags=["members"])
 
-Clock = Literal["clocks", "ready", "never_signed_in", "off", "not_needed", "closed", "unknown"]
+Clock = Literal[
+    "clocks", "ready", "never_signed_in", "off", "not_needed", "closed", "second", "unknown"
+]
 Login = Literal["signed_in", "never", "off"]
 
 # Can they clock in; what it means; what to do.
@@ -47,9 +49,12 @@ CLOCK: dict[str, tuple[str, str, str]] = {
     "never_signed_in": ("Yes", "Has never signed in", "Ask them to sign in once; help if refused"),
     "off": ("No", "Sign-in is switched off", "Switch the sign-in on, or close the Prima account"),
     "not_needed": ("Not needed", "No staff clock for this post", ""),
-    "closed": ("No", "Prima account is closed", ""),
+    "closed": ("No", "Account is closed", ""),
+    # Somebody's old or other sign-in: the person counts once, with the sign-in they use.
+    "second": ("No", "Second sign-in of the same person", ""),
     "unknown": ("Not known", "Not found in Prima", "Link this person to their Prima account"),
 }
+LEFT_OUT = ("closed", "second")  # only counted in the files
 LOGIN = {"signed_in": "Logged in", "never": "Never logged in", "off": "Sign-in switched off"}
 
 
@@ -77,9 +82,14 @@ class _Person:
     s: MemberStatus
 
 
-def clock_state(acc: prima.ClockAccount | None, r: UsageRow) -> Clock:
+def clock_state(acc: prima.ClockAccount | None, r: UsageRow, prima_said: bool = True) -> Clock:
     if acc is None:
-        return "unknown"
+        if not prima_said:
+            return "unknown"
+        if not r.is_active:
+            return "closed"
+        # Somebody new: their Prima account is made when they first log in.
+        return "unknown" if r.last_login_at else "never_signed_in"
     if acc.closed:
         return "closed"
     if not acc.clocks:
@@ -112,11 +122,27 @@ async def _people(
         except prima.PrimaError:
             status = None  # the sign-ins are still worth showing
     accounts = {a.id: a for a in status.accounts} if status else {}
+
+    def account(r: UsageRow) -> prima.ClockAccount | None:
+        own = accounts.get(prima.own_account_id(r.user_id))
+        linked = accounts.get(links.get(r.user_id, ""))
+        if not r.is_active and own and not own.closed:
+            return own  # switched off here, open in Prima: somebody has to look at it
+        return linked or own
+
+    # One person, two sign-ins (a personal and a company email): the one in use counts.
+    at = datetime.min.replace(tzinfo=UTC)
+    used_first = sorted(rows, key=lambda r: (r.is_active, r.last_login_at or at), reverse=True)
+    main: dict[str, str] = {}
+    for r in used_first:
+        if (a := account(r)) and a.clocks and not a.closed:
+            main.setdefault(a.id, r.user_id)
     out: list[_Person] = []
     for r in rows:
-        own = accounts.get(prima.own_account_id(r.user_id))
-        acc = accounts.get(links.get(r.user_id, "")) or own
-        state = clock_state(acc, r)
+        acc = account(r)
+        state = clock_state(acc, r, status is not None)
+        if acc and main.get(acc.id, r.user_id) != r.user_id:
+            state = "second"
         used = [x for x in (r.last_login_at, r.last_seen_at, acc.last if acc else None) if x]
         out.append(
             _Person(
@@ -158,6 +184,10 @@ async def members_status(
 
 Cell = Callable[[_Person], Any]
 GOOD, BAD, WAIT, GREY = "E2F2E6", "FBE0DD", "FFF0DB", "EEF0F3"
+
+
+def _plain(name: str) -> str:
+    return " ".join("".join(c if c.isalnum() else " " for c in name.lower()).split())
 
 
 class _Book:
@@ -301,7 +331,8 @@ async def clock_in_file(
     zone = _local(ctx.ws)
     made = f"Made {ctx.now.astimezone(zone):%d %b %Y, %H:%M}. "
     closed = [p for p in everyone if p.s.clock == "closed"]
-    people = [p for p in everyone if p.s.clock != "closed"]
+    second = [p for p in everyone if p.s.clock == "second"]
+    people = [p for p in everyone if p.s.clock not in LEFT_OUT]
     staff = [p for p in people if p.s.clock != "not_needed"]
     can = [p for p in staff if CLOCK[p.s.clock][0] == "Yes"]
     week = ctx.now - timedelta(days=7)
@@ -311,7 +342,12 @@ async def clock_in_file(
     ]
     # A staff record without an account belongs to no member, so no scope covers it: only for the
     # people who see every company.
-    none = status.no_account if status and principal.scope.everything else []
+    known = {_plain(p.row.name) for p in people}
+    none = [
+        x
+        for x in (status.no_account if status and principal.scope.everything else ())
+        if _plain(x.name) not in known  # a second record (another company) of somebody above
+    ]
     book = _Book(zone)
     summary: list[list[Any]] = [
         ["Staff who should clock in", len(staff)],
@@ -324,6 +360,7 @@ async def clock_in_file(
         ["No staff clock needed (CEO, Chairman, Vice Chairman)", len(people) - len(staff)],
         ["Staff records in Prima without an account", len(none)],
         ["Closed accounts (left out of this file)", len(closed)],
+        ["Second sign-ins of the same person (left out of this file)", len(second)],
     ]
     if status is None:
         summary.insert(0, ["Prima did not answer: the clock-in part is not known", ""])
@@ -362,8 +399,8 @@ async def clock_in_file(
     if none:
         book.sheet(
             "No account",
-            "Active staff records in Prima that no account belongs to",
-            made + "They cannot clock in until they have an account, or their account is linked.",
+            "Active staff records in Prima, and no account has this name",
+            made + "Real staff need an account to clock in. Close old or double records in Prima.",
             ["No.", "Name", "Job title", "Company"],
             [[i, x.name, x.title or "", x.company] for i, x in enumerate(none, 1)],
         )
@@ -380,13 +417,9 @@ async def log_in_file(
     ctx, everyone, _ = await _people(db, principal, f)
     zone = _local(ctx.ws)
     made = f"Made {ctx.now.astimezone(zone):%d %b %Y, %H:%M}. "
-    # Closed in Prima, or switched off here with nothing open behind it: nobody signs in with it.
-    gone = [
-        p
-        for p in everyone
-        if p.s.clock == "closed" or (p.s.clock == "unknown" and not p.row.is_active)
-    ]
-    people = [p for p in everyone if p not in gone]
+    closed = [p for p in everyone if p.s.clock == "closed"]
+    second = [p for p in everyone if p.s.clock == "second"]
+    people = [p for p in everyone if p.s.clock not in LEFT_OUT]
     yes = [p for p in people if p.s.login == "signed_in"]
     no = [p for p in people if p.s.login != "signed_in"]
     used = {
@@ -408,7 +441,8 @@ async def log_in_file(
             ["   of them: used the system in the last 7 days", used[7]],
             ["   of them: used the system in the last 30 days", used[30]],
             ["Not logged in", len(no)],
-            ["Closed accounts (left out of this file)", len(gone)],
+            ["Closed accounts (left out of this file)", len(closed)],
+            ["Second sign-ins of the same person (left out of this file)", len(second)],
         ],
     )
     head = ["No.", *[h for h, _ in LOGIN_COLS]]
