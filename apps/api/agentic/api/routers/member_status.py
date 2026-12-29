@@ -80,6 +80,7 @@ class MemberStatusOut(BaseModel):
 class _Person:
     row: UsageRow
     s: MemberStatus
+    account: str | None = None  # their Prima account
 
 
 def clock_state(acc: prima.ClockAccount | None, r: UsageRow, prima_said: bool = True) -> Clock:
@@ -164,10 +165,30 @@ async def _people(
                     last_login_at=r.last_login_at,
                     last_used_at=max(used) if used else None,
                 ),
+                acc.id if acc else None,
             )
         )
     out.sort(key=lambda p: ((p.row.company or "~").lower(), p.row.name.lower()))
     return ctx, out, status
+
+
+async def _nobody_opens(people: list[_Person], status: prima.ClockStatus | None) -> list[list[str]]:
+    """Open Prima accounts with a staff clock that no member's log-in opens (their member was
+    taken out, or never made): that person cannot clock in, and stands in no member list."""
+    opened = {p.account for p in people}
+    left = {
+        a.id
+        for a in (status.accounts if status else ())
+        if a.clocks and not a.closed and a.id not in opened
+    }
+    if not left:
+        return []
+    names = {c.id: c.name for c in await prima.companies()}
+    return [
+        [r.name, r.title, ", ".join(names.get(c, c) for c in r.company_ids[:3])]
+        for r in await prima.staff()
+        if r.id in left
+    ]
 
 
 @router.get("/api/members/status")
@@ -348,15 +369,18 @@ async def clock_in_file(
         for x in (status.no_account if status and principal.scope.everything else ())
         if _plain(x.name) not in known  # a second record (another company) of somebody above
     ]
+    whole = principal.scope.everything and not (f.q or f.company or f.department or f.role)
+    shut = await _nobody_opens(everyone, status) if whole else []
     book = _Book(zone)
     summary: list[list[Any]] = [
-        ["Staff who should clock in", len(staff)],
+        ["Staff who should clock in", len(staff) + len(shut)],
         ["Can clock in", len(can)],
         ["   of them: clocked in at least once", sum(p.s.clock == "clocks" for p in can)],
         ["   of them: clocked in today", sum(p.s.clocked_today for p in can)],
         ["   of them: can, but never did", sum(p.s.clock != "clocks" for p in can)],
         ["   of them: last clock-in more than 7 days ago", len(quiet)],
-        ["Cannot clock in", len(staff) - len(can)],
+        ["Cannot clock in: sign-in is off", len(staff) - len(can)],
+        ["Cannot clock in: Prima account, but no log-in here", len(shut)],
         ["No staff clock needed (CEO, Chairman, Vice Chairman)", len(people) - len(staff)],
         ["Staff records in Prima without an account", len(none)],
         ["Closed accounts (left out of this file)", len(closed)],
@@ -396,13 +420,17 @@ async def clock_in_file(
         tone,
         2,
     )
-    if none:
+    missing = [["Prima account, but no log-in here", *x] for x in shut] + [
+        ["Staff record, but no account has this name", x.name, x.title or "", x.company]
+        for x in none
+    ]
+    if missing:
         book.sheet(
-            "No account",
-            "Active staff records in Prima, and no account has this name",
-            made + "Real staff need an account to clock in. Close old or double records in Prima.",
-            ["No.", "Name", "Job title", "Company"],
-            [[i, x.name, x.title or "", x.company] for i, x in enumerate(none, 1)],
+            "Not in the list",
+            "People in Prima who are in no member list, so they cannot clock in",
+            made + "Real staff need an account and a log-in. Close old or double records in Prima.",
+            ["No.", "What is missing", "Name", "Job title", "Company"],
+            [[i, *x] for i, x in enumerate(missing, 1)],
         )
     return await _file(db, principal, "clock-in-status", ctx, book, len(people))
 

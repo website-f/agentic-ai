@@ -48,6 +48,7 @@ async def crew(client, monkeypatch):
             acc(ids["mawar"]),
             acc(ids["teratai"]),
             acc(ids["cempaka"], closed=True),
+            acc("gone"),  # a Prima account whose member was taken out
         ),
         no_account=(prima.NoAccount(id="pr-1", name="Seroja", title="Clerk", company="Contoh"),),
     )
@@ -59,6 +60,20 @@ async def crew(client, monkeypatch):
         return answers["clock"]
 
     monkeypatch.setattr(prima, "enabled", lambda ws=None: True)
+
+    async def staff():
+        base = {"title": "Clerk", "role": "pwvsb_officer", "entra_oid": None, "can_sign_in": True}
+        return [
+            prima.StaffRecord(
+                id=prima.own_account_id("gone"), name="Raflesia", company_ids=("co",), **base
+            )
+        ]
+
+    async def companies():
+        return [prima.Company(id="co", name="Contoh Jaya")]
+
+    monkeypatch.setattr(prima, "staff", staff)
+    monkeypatch.setattr(prima, "companies", companies)
     monkeypatch.setattr(prima, "clock_status", clock_status)
     return {"ids": ids, "owner": owner, "place": place, "answers": answers}
 
@@ -127,8 +142,10 @@ async def test_the_clock_in_file(client, crew):
     assert r.status_code == 200 and "clock-in-status-" in r.headers["content-disposition"]
     book = load_workbook(io.BytesIO(r.content))
     count = {x["Item"].strip(): x["People"] for x in _table(book, "Summary")}
-    assert count["Staff who should clock in"] == 4 and count["Can clock in"] == 3
-    assert count["of them: can, but never did"] == 2 and count["Cannot clock in"] == 1
+    assert count["Staff who should clock in"] == 5 and count["Can clock in"] == 3
+    assert count["of them: can, but never did"] == 2
+    assert count["Cannot clock in: sign-in is off"] == 1
+    assert count["Cannot clock in: Prima account, but no log-in here"] == 1
     assert count["Closed accounts (left out of this file)"] == 1
     everyone = {x["Name"]: x for x in _table(book, "All staff")}
     assert "Cempaka" not in everyone  # closed: only counted
@@ -136,7 +153,10 @@ async def test_the_clock_in_file(client, crew):
     assert isinstance(everyone["Melati"]["Last clock-in"], datetime)  # a real date, to sort by
     assert everyone["Teratai"]["Can clock in"] == "No" and everyone["Teratai"]["What to do"]
     assert {x["Name"] for x in _table(book, "To follow up")} == {"Kenanga", "Mawar", "Teratai"}
-    assert _table(book, "No account")[0]["Name"] == "Seroja"
+    assert [(x["Name"], x["Company"]) for x in _table(book, "Not in the list")] == [
+        ("Raflesia", "Contoh Jaya"),
+        ("Seroja", "Contoh"),
+    ]
     assert not book["All staff"].protection.sheet  # it can be edited
 
 
