@@ -8,7 +8,7 @@
  * (MemberPage.tsx, #members/member/<id>); the drawer stays for the org chart's person panel.
  */
 import { useMemo, useState, type ReactNode } from 'react';
-import { CopyIcon, EnvelopeSimpleIcon } from '@phosphor-icons/react';
+import { CopyIcon, DownloadSimpleIcon, EnvelopeSimpleIcon } from '@phosphor-icons/react';
 import { useApp } from '../../App';
 import {
   office,
@@ -19,6 +19,7 @@ import {
   type OfficeRole,
   type OfficeUnitKey,
 } from '../../api/office';
+import { usage, type MemberStatusRow } from '../../api/office-usage';
 import { DataTable, type DtColumn, type DtFilter } from '../../DataTable';
 import { Facts, Stat, Stats } from '../../kit';
 import { SearchSelect, type SelectOption } from '../../SearchSelect';
@@ -49,10 +50,31 @@ import {
 
 export const STATUS_TONE: Record<MemberStatus, Tone> = { active: 'ok', pending: 'warn', disabled: 'neutral' };
 
+/** P219: can they clock in, in the list's words (the office's member_status.py says the same in the Excel file). */
+const CLOCK: Record<MemberStatusRow['clock'], { text: string; tone: Tone }> = {
+  clocks: { text: 'Clocks in', tone: 'ok' },
+  ready: { text: 'Can, never clocked in', tone: 'warn' },
+  never_signed_in: { text: 'Can, never logged in', tone: 'warn' },
+  off: { text: 'Cannot: sign-in is off', tone: 'crit' },
+  not_needed: { text: 'Not needed', tone: 'neutral' },
+  closed: { text: 'Account closed', tone: 'neutral' },
+  unknown: { text: 'Not found in Prima', tone: 'unknown' },
+};
+const LOGIN: Record<MemberStatusRow['login'], string> = { signed_in: 'Logged in', never: 'Never logged in', off: 'Sign-in switched off' };
+
 export function MembersTab() {
   const p = usePowers();
   const { go } = useApp();
   const members = useLoad(() => office.members(), []);
+  // P219 (Fitri, 29 Dec 2026): who can clock in and who has logged in, here and as Excel files; members.manage only.
+  const status = useLoad(() => (p.members ? usage.status() : Promise.resolve(null)), [p.members]);
+  const stateOf = useMemo(() => new Map((status.data?.items ?? []).map((s) => [s.user_id, s])), [status.data]);
+  const act = useAction();
+  const file = (which: 'clock-in' | 'log-in') =>
+    void act.run(
+      () => usage.statusFile(which).then((n) => ({ n })),
+      (r) => (r.n === null ? 'Excel file saved.' : `Excel file saved: ${r.n} people.`),
+    );
   const companies = useLoad(() => office.companies(), []);
   const list = members.data;
   // P145b: their own full page (refresh-safe, deep-linkable), not a drawer.
@@ -129,6 +151,28 @@ export function MembersTab() {
       hideBelow: 1250,
       render: (m) => (m.last_login_at ? dateLabel(m.last_login_at) : <span className="muted">Never</span>),
     },
+    ...(p.members
+      ? ([
+          {
+            id: 'clock',
+            label: 'Staff clock',
+            value: (m) => (stateOf.get(m.user_id) ? CLOCK[stateOf.get(m.user_id)!.clock].text : null),
+            translate: true,
+            render: (m) => {
+              const s = stateOf.get(m.user_id);
+              if (!s) return <span className="muted">{status.loading ? '…' : '–'}</span>;
+              return (
+                <span className="oa-name">
+                  <Chip tone={CLOCK[s.clock].tone}>{CLOCK[s.clock].text}</Chip>
+                  {s.clock === 'clocks' && s.last_clock_at && (
+                    <small className="muted">{s.clocked_today ? 'In today' : `Last ${dateLabel(s.last_clock_at)}`}</small>
+                  )}
+                </span>
+              );
+            },
+          },
+        ] as DtColumn<OfficeMember>[])
+      : []),
     {
       id: 'status',
       label: 'Status',
@@ -153,8 +197,27 @@ export function MembersTab() {
     { id: 'company', label: 'Company', value: (m) => companyIdsOf(m), optionLabel: (id) => companyName.get(id) ?? id, allLabel: 'Every company' },
     { id: 'department', label: 'Department', value: (m) => m.department_name ?? null, allLabel: 'Every department' },
     { id: 'status', label: 'Status', value: (m) => memberStatus(m), optionLabel: (s) => STATUS_TEXT[s as MemberStatus] ?? s, allLabel: 'Any status' },
+    ...(p.members
+      ? ([
+          {
+            id: 'clock',
+            label: 'Staff clock',
+            value: (m) => stateOf.get(m.user_id)?.clock ?? null,
+            optionLabel: (s) => CLOCK[s as MemberStatusRow['clock']]?.text ?? s,
+            allLabel: 'Staff clock: all',
+          },
+          {
+            id: 'login',
+            label: 'Log-in',
+            value: (m) => stateOf.get(m.user_id)?.login ?? null,
+            optionLabel: (s) => LOGIN[s as MemberStatusRow['login']] ?? s,
+            allLabel: 'Log-in: all',
+          },
+        ] as DtFilter<OfficeMember>[])
+      : []),
   ];
 
+  const clockCount = (...of: MemberStatusRow['clock'][]) => (status.data?.items ?? []).filter((s) => of.includes(s.clock)).length;
   const count = (s: MemberStatus) => list?.filter((m) => memberStatus(m) === s).length ?? 0;
   return (
     <div className="oa-stack">
@@ -168,6 +231,12 @@ export function MembersTab() {
         <Stat label="Active" value={list ? count('active') : '…'} tone="ok" />
         <Stat label="Not signed in yet" value={list ? count('pending') : '…'} tone={count('pending') ? 'warn' : undefined} />
         <Stat label="Switched off" value={list ? count('disabled') : '…'} />
+        {status.data?.prima && (
+          <>
+            <Stat label="Can clock in" value={clockCount('clocks', 'ready', 'never_signed_in')} tone="ok" />
+            <Stat label="Of them, never clocked in" value={clockCount('ready', 'never_signed_in')} tone={clockCount('ready', 'never_signed_in') ? 'warn' : undefined} />
+          </>
+        )}
       </Stats>
       <DataTable
         label="Members"
@@ -186,7 +255,20 @@ export function MembersTab() {
         onView={open}
         viewLabel="Open profile"
         exportName="members"
+        toolbar={
+          p.members && (
+            <>
+              <button type="button" className="btn btn-sm" disabled={act.busy} onClick={() => file('clock-in')}>
+                <DownloadSimpleIcon size={15} aria-hidden="true" /> Clock-in status (Excel)
+              </button>
+              <button type="button" className="btn btn-sm" disabled={act.busy} onClick={() => file('log-in')}>
+                <DownloadSimpleIcon size={15} aria-hidden="true" /> Log-in status (Excel)
+              </button>
+            </>
+          )
+        }
       />
+      <ErrorNotice error={act.error} />
     </div>
   );
 }

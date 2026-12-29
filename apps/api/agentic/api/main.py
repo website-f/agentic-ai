@@ -404,6 +404,11 @@ from .routers import signin_usage as signin_usage_router  # noqa: E402
 
 app.include_router(signin_usage_router.router)
 
+# P219: who can clock in and who logged in (/api/members/status...), before /api/members/{user_id}.
+from .routers import member_status as member_status_router  # noqa: E402
+
+app.include_router(member_status_router.router)
+
 # P156: upload size limits (/api/settings/upload-limits, /api/members/{user_id}/upload-limit).
 from .routers import upload_limits as upload_limits_router  # noqa: E402
 

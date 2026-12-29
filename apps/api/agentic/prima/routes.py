@@ -26,7 +26,8 @@ _METHOD = re.compile(r"^\s*(?:async\s+)?(\w+)\s*\(", re.M)
 # Only what a signed-in person can do: controllers behind Prima's AuthGuard. Signed system feeds and
 # webhooks, the office's own staff list, public share links, health and sign-in are left out.
 _PERSON_GUARD = "AuthGuard"
-_SKIP_PATHS = ("api/auth/dev-login", "api/auth/users")
+# P219: face photos are for people to look at, never for the AI.
+_SKIP_PATHS = ("api/auth/dev-login", "api/auth/users", "api/staff-clock-faces")
 
 
 def _params(sig: str) -> dict[str, object]:

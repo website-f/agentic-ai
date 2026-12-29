@@ -3155,6 +3155,13 @@ export class DemoApi implements Api {
   staffClockBoard(date?: string) {
     return this.read((s, u) => s.staffClockBoard(u, date));
   }
+  staffClockPerson(userId: string, month?: string) {
+    return this.read((s, u) => s.staffClockPerson(u, userId, month));
+  }
+  async staffClockFaces(userIds: string[]) {
+    const got = await this.read((s, u) => s.staffClockFaces(u, userIds));
+    return Object.fromEntries(got.map((x) => [x.userId, x.image]));
+  }
   staffClockDetail(id: string) {
     return this.read((s, u) => s.staffClockDetail(u, id));
   }

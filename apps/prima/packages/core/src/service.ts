@@ -596,7 +596,7 @@ import {
   readTenderPapers,
 } from './tender-bot';
 import type { TenderReader } from './tender';
-import type { Store, Filter as StoreFilter, Row as StoreRow } from './store';
+import type { StaffClockEver, Store, Filter as StoreFilter, Row as StoreRow } from './store';
 import { addDays } from './time';
 import { addMinutes } from './time';
 import { ageOn } from './time';
@@ -17459,12 +17459,22 @@ export class PrimaService {
     const scope = this.staffClockScope(user) ?? (itTeam ? ('it' as const) : null);
     if (!scope) throw new AccessDenied('hr.monitor', '(staff clock)');
     const day = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : this.today();
-    const users = (await this.store.list('users')).filter((u) => this.staffClockAllowed(u));
+    // Agentic Office (P219): only this day's clocks, without photos; and an account closed by this day is nobody to wait
+    // for (49 closed accounts stood under "Not clocked in" every day), unless it did clock in that day.
+    const inDay = await this.clocksLight({ from: day, before: addDays(day, 1) });
+    const clockedIds = new Set(inDay.map((c) => c.userId));
+    const users = (await this.store.list('users')).filter(
+      (u) => this.staffClockAllowed(u) && (!accessClosed(u, day) || clockedIds.has(u.id)),
+    );
     const inScope = (cid: Id | null) => scope === 'all' || (scope !== 'it' && cid !== null && scope.includes(cid));
     const staff = users.filter((u) => (scope === 'it' ? u.department === 'it' : inScope(this.staffCompany(u))));
     const staffIds = new Set(staff.map((u) => u.id));
-    const clocks = (await this.store.list('staffClocks')).filter(
-      (c) => (scope === 'it' ? staffIds.has(c.userId) : inScope(c.companyId)) && dateOf(c.in.receivedAt) === day,
+    const clocks = inDay.filter((c) => (scope === 'it' ? staffIds.has(c.userId) : inScope(c.companyId)) && dateOf(c.in.receivedAt) === day);
+    const ever = new Map((await this.clockEver()).map((x) => [x.userId, x]));
+    const onLeave = new Map(
+      (await this.store.list('leaveRequests'))
+        .filter((q) => q.status === 'approved' && q.from <= day && q.to >= day)
+        .map((q) => [q.personId, q.kind] as const),
     );
     const companies = await this.store.list('companies');
     const doors = (await this.store.list('doorEvents', {})).filter((e) => dateOf(e.at) === day).sort((a, b) => a.at.localeCompare(b.at));
@@ -17500,6 +17510,11 @@ export class PrimaService {
           name: u.name,
           title: u.title,
           company: cid ? (companies.find((x) => x.id === cid)?.name ?? cid) : 'PWVSB (central)',
+          // Agentic Office (P219): for HR's list: the department, approved leave that day, and the last clock-in ever.
+          department: u.department ? (DEPARTMENT_LABEL[u.department] ?? u.department) : null,
+          leave: (u.personId && onLeave.get(u.personId)) || null,
+          lastClock: ever.get(u.id)?.last ?? null,
+          daysClocked: ever.get(u.id)?.days ?? 0,
           base: u.base?.name ?? null,
           clock: c ? { ...c, in: { ...c.in, image: '' }, out: c.out ? { ...c.out, image: '' } : null } : null,
           door: doorOf(u.id),
@@ -17542,7 +17557,12 @@ export class PrimaService {
     const month = monthIn && /^\d{4}-(0[1-9]|1[0-2])$/.test(monthIn) ? monthIn : today.slice(0, 7);
     if (month > today.slice(0, 7)) throw new BadRequest('Pick this month or an earlier one.');
     const dates = monthDates(month);
-    const users = (await this.store.list('users')).filter((u) => this.staffClockAllowed(u));
+    // Agentic Office (P219): a closed account with no clock in the month is left out (see staffClockBoard).
+    const inMonthClocks = await this.clocksLight({ from: dates[0], before: addDays(dates[dates.length - 1], 1) });
+    const clockedIds = new Set(inMonthClocks.map((c) => c.userId));
+    const users = (await this.store.list('users')).filter(
+      (u) => this.staffClockAllowed(u) && (!accessClosed(u, today) || clockedIds.has(u.id)),
+    );
     const inScope = (cid: Id | null) => scope === 'all' || (scope !== 'it' && cid !== null && scope.includes(cid));
     const staff = users.filter((u) => (scope === 'it' ? u.department === 'it' : inScope(this.staffCompany(u))));
     const staffIds = new Set(staff.map((u) => u.id));
@@ -17550,7 +17570,7 @@ export class PrimaService {
     const inMonth = (d: string) => d.slice(0, 7) === month;
     const postings = await this.staffPostings.readable();
     const [clocks, companies, remote, leave, slips, holidayLists] = await Promise.all([
-      this.store.list('staffClocks'),
+      Promise.resolve(inMonthClocks),
       this.store.list('companies'),
       this.store.list('remoteArrangements', {}),
       this.store.list('leaveRequests'),
@@ -17711,6 +17731,80 @@ export class PrimaService {
     }
     const home = await this.homeArrangement(c.userId, dateOf(c.in.receivedAt));
     return { clock: c, pings, base: who?.base ?? null, gaps, state: this.staffLocationState(who, c, pings.at(-1) ?? null, !!home) };
+  }
+
+  // ---------- Agentic Office (P219): HR's staff clock (Fitri, 29 Dec 2026: search, faces, details, pages) ----------
+
+  /** Clocks of a time window, without the photos (the in-memory store has no lighter way). */
+  private async clocksLight(q: { from?: string; before?: string; userId?: Id }): Promise<StaffClock[]> {
+    if (this.store.staffClocksLight) return this.store.staffClocksLight(q);
+    return (await this.store.list('staffClocks', q.userId ? { userId: q.userId } : {}))
+      .filter((c) => (!q.from || c.in.receivedAt >= q.from) && (!q.before || c.in.receivedAt < q.before))
+      .map((c) => (c.faceCheck ? { ...c, faceCheck: { ...c.faceCheck, image: '' } } : c));
+  }
+
+  private async clockEver(): Promise<StaffClockEver[]> {
+    if (this.store.staffClockEver) return this.store.staffClockEver();
+    const by = new Map<Id, Set<string>>();
+    for (const c of await this.store.list('staffClocks')) by.set(c.userId, (by.get(c.userId) ?? new Set()).add(c.in.receivedAt));
+    return [...by].map(([userId, at]) => {
+      const all = [...at].sort();
+      return { userId, first: all[0], last: all[all.length - 1], days: new Set(all.map(dateOf)).size };
+    });
+  }
+
+  /**
+   * One person on the staff clock, for a month: the same people, days and totals as the Month tab (so the same access
+   * rule), each clock of the month, and when they first and last clocked in. The registered face photo only for the
+   * people who review faces (HR and the HR Director).
+   */
+  async staffClockPerson(user: User, userId: Id, month?: string) {
+    const m = await this.staffAttendanceMonth(user, month);
+    const row = m.rows.find((r) => r.userId === userId);
+    const who = row && (await this.store.get('users', userId));
+    if (!row || !who) throw new NotFound('Staff member');
+    const clocks = await this.clocksLight({ userId, from: m.dates[0], before: addDays(m.dates[m.dates.length - 1], 1) });
+    const ever = (await this.clockEver()).find((x) => x.userId === userId) ?? null;
+    const face = this.reviewsFaces(user) && who.personId ? await this.store.get('staffFaces', who.personId) : null;
+    return {
+      month: m.month,
+      hours: m.hours,
+      person: {
+        userId,
+        name: who.name,
+        title: who.title ?? null,
+        company: row.company,
+        department: who.department ? (DEPARTMENT_LABEL[who.department] ?? who.department) : null,
+        base: who.base?.name ?? null,
+      },
+      days: row.days,
+      totals: row.totals,
+      clocks: clocks.sort((a, b) => b.in.receivedAt.localeCompare(a.in.receivedAt)),
+      ever,
+      reviewsFaces: this.reviewsFaces(user),
+      face: face ? { status: face.status, photo: face.photo, submittedAt: face.submittedAt, decidedBy: face.decidedBy } : null,
+    };
+  }
+
+  /**
+   * Face photos for the people on one page of the list: the newest clear face check (whoever sees the board opens it in
+   * the clock record already); for HR and the HR Director the registered, approved photo when there is one.
+   */
+  async staffClockFaces(user: User, userIds: Id[]): Promise<{ userId: Id; image: string }[]> {
+    const scope = this.staffClockScope(user);
+    const itTeam = this.seesItTeamClock(user);
+    if (!scope && !itTeam) throw new AccessDenied('hr.monitor', '(staff clock)');
+    const ids = (await this.store.list('users', { id: [...new Set(userIds)].slice(0, 100) }))
+      .filter((u) => {
+        const cid = this.staffCompany(u);
+        return this.staffClockAllowed(u) && (scope === 'all' || (scope ? cid !== null && scope.includes(cid) : u.department === 'it'));
+      })
+      .map((u) => u.id);
+    const out = new Map<Id, string>();
+    if (this.store.staffClockPhotos) for (const p of await this.store.staffClockPhotos(ids)) out.set(p.userId, p.image);
+    if (this.reviewsFaces(user))
+      for (const f of await this.store.list('staffFaces', { userId: ids, status: 'approved' })) if (f.photo) out.set(f.userId, f.photo);
+    return [...out].map(([userId, image]) => ({ userId, image }));
   }
 
   // ---------- Working from home (Fauzan, 27 Oct 2026) ----------

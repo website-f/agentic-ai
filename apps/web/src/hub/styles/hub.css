@@ -83,3 +83,8 @@ body {
     justify-content: flex-start;
   }
 }
+
+/* P219: the search words start after the magnifier (a later rule for every input had put them under it). */
+.k-search input[type] {
+  padding-left: 40px !important;
+}

@@ -5,7 +5,7 @@
  * byte-for-byte upstream.
  */
 import { Controller, Get, UseGuards } from '@nestjs/common';
-import { CENTRAL_EMPLOYER_IDS, RULES, accessClosed, centralEmployerName, customPostOf, dateOf, fromMs, postOf, type CustomPost, type User } from '@prima/core';
+import { CENTRAL_EMPLOYER_IDS, RULES, accessClosed, centralEmployerName, customPostOf, dateOf, fromMs, postOf, staffClockUser, type CustomPost, type User } from '@prima/core';
 import { pilotAdmits } from './auth';
 import { Db } from './db';
 import { OfficeSystemGuard } from './office';
@@ -120,6 +120,70 @@ export class OfficeController {
         customPost: customPostOf(u, customs)?.id ?? null,
       };
     });
+  }
+
+  /**
+   * P219 (office, Fitri 29 Dec 2026: "in Members show the status, so I can export it myself"): for HR's question "can every
+   * staff member clock in?": each account that is not closed, whether it clocks at all (core staffClockUser: not guards,
+   * site devices, the CEO, the Chairman and the Vice Chairman), its first and last clock-in and on how many days; and the
+   * active office staff records no account points at. Times and names only: no place, no photo.
+   */
+  @Get('clock-status')
+  async clockStatus() {
+    const today = dateOf(fromMs(Date.now()));
+    const res = await this.db.pool.query(`SELECT data FROM prima.users WHERE NOT (data ? 'integration')`);
+    const users = res.rows.map((r) => r.data as User);
+    const client = await this.db.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const named = await client.query(
+        `SELECT company_id AS id FROM prima.grants
+         UNION SELECT jsonb_array_elements_text(data->'companyIds') FROM prima.users WHERE jsonb_typeof(data->'companyIds') = 'array'`,
+      );
+      const ids = [...new Set([...named.rows.map((r) => String(r.id)), ...CENTRAL_EMPLOYER_IDS])];
+      await client.query('SET LOCAL ROLE prima_app');
+      await client.query(`SELECT set_config('app.company_ids', $1, true)`, [ids.join(',')]);
+      await client.query(`SELECT set_config('app.user_id', '', true)`);
+      await client.query(`SELECT set_config('app.group_user', 'on', true)`); // the central staff's clocks have no company
+      await client.query(`SELECT set_config('app.walls', '', true)`);
+      const clocks = await client.query(
+        `SELECT data->>'userId' AS id, min(data->'in'->>'receivedAt') AS first, max(data->'in'->>'receivedAt') AS last,
+                count(DISTINCT left(data->'in'->>'receivedAt', 10))::int AS days
+           FROM prima.staff_clocks GROUP BY 1`,
+      );
+      const people = await client.query(
+        `SELECT p.id, p.data->>'name' AS name, p.data->>'jobTitle' AS title, p.company_id AS company, c.data->>'name' AS company_name
+           FROM prima.people p LEFT JOIN prima.companies c ON c.id = p.company_id
+          WHERE p.data->>'role' = 'office' AND coalesce(p.data->>'status', 'active') = 'active'`,
+      );
+      await client.query('COMMIT');
+      const ever = new Map(clocks.rows.map((r) => [String(r.id), r]));
+      const held = new Set(users.map((u) => u.personId).filter(Boolean));
+      return {
+        today,
+        accounts: users.map((u) => ({
+          id: u.id,
+          clocks: staffClockUser(u),
+          closed: accessClosed(u, today),
+          first: ever.get(u.id)?.first ?? null,
+          last: ever.get(u.id)?.last ?? null,
+          days: ever.get(u.id)?.days ?? 0,
+        })),
+        noAccount: people.rows
+          .filter((r) => !held.has(String(r.id)))
+          .map((r) => ({
+            id: String(r.id),
+            name: String(r.name ?? ''),
+            title: typeof r.title === 'string' ? r.title : null,
+            company: r.company_name ?? centralEmployerName(String(r.company)) ?? String(r.company),
+          })),
+      };
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw e;
+    } finally {
+      client.release();
+    }
   }
 
   /**

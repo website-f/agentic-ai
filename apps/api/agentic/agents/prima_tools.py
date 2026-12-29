@@ -243,6 +243,8 @@ def _nowhere(method: str, path: str) -> str:
 def _shown(ans: client.Answer, look: dict[str, Any]) -> str:
     try:
         value = ans.json()
+        if b'"data:image/' in ans.body:  # P219: a photo (a face) is never read to a model
+            value = json.loads(re.sub(rb'"data:image/[^"]*"', b'"(photo)"', ans.body))
     except ValueError:  # not JSON: a page of text, or a file to download
         kind = ans.content_type.split(";")[0].strip()
         if not kind.startswith("text/"):

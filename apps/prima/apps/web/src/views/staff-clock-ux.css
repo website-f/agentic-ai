@@ -1,0 +1,467 @@
+/* ======================================================================================================
+   Agentic Office (P219, Fitri 29 Dec 2026) - HR's staff clock: find, filter, faces, details, pages.
+   Scoped to .sc and the person's panel (.sc-person); Prima's own tokens, so light and dark both work.
+   ====================================================================================================== */
+.sc {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.sc-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+  justify-content: space-between;
+}
+.sc-day {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.sc-day .input {
+  width: auto;
+}
+.sc-note {
+  margin: -4px 0 0;
+}
+
+/* ---------- Counts that are filters ---------- */
+.sc-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 10px;
+}
+.sc-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease;
+}
+.sc-tile:hover {
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--line));
+}
+.sc-tile:focus-visible,
+.sc-name:focus-visible,
+.sc-cal-day:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.sc-tile[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 9%, var(--surface));
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+.sc-tile-no {
+  font-size: 1.45rem;
+  font-weight: 650;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.sc-tile-name {
+  font-size: 0.8rem;
+  color: var(--muted);
+  line-height: 1.3;
+}
+.sc-tile[data-tone='ok'] .sc-tile-no {
+  color: var(--ok);
+}
+.sc-tile[data-tone='warn'] .sc-tile-no {
+  color: var(--warn);
+}
+.sc-tile[data-tone='crit'] .sc-tile-no {
+  color: var(--crit);
+}
+.sc-tile[data-tone='unknown'] .sc-tile-no {
+  color: var(--unknown);
+}
+
+/* ---------- Find and narrow ---------- */
+.sc-tools {
+  display: grid;
+  grid-template-columns: minmax(220px, 2fr) repeat(3, minmax(140px, 1fr)) auto;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.sc-tools > * {
+  min-width: 0;
+}
+.sc-find {
+  position: relative;
+}
+.sc-find .input {
+  width: 100%;
+  padding-right: 36px;
+}
+.sc-find input[type='search']::-webkit-search-cancel-button {
+  display: none;
+}
+.sc-find-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 1.05rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* ---------- The list ---------- */
+.sc-table {
+  width: 100%;
+}
+.sc-table tbody tr {
+  cursor: pointer;
+}
+.sc-table tbody tr:hover {
+  background: var(--surface-2);
+}
+.sc-table td {
+  vertical-align: middle;
+  padding-block: 10px;
+}
+.sc-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 210px;
+}
+.sc-who > span:last-child,
+.sc-co,
+.sc-num,
+.sc-status {
+  line-height: 1.35;
+}
+.sc-who > span:last-child > *,
+.sc-co > *,
+.sc-num > .muted.small,
+.sc-status > .muted {
+  display: block;
+}
+.sc-name {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.sc-name:hover {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sc-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sc-status > .muted {
+  margin-top: 4px;
+}
+.sc-flags .chip {
+  margin: 2px 4px 2px 0;
+}
+.sc-face {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.82rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+.sc-face[data-big] {
+  width: 104px;
+  height: 104px;
+  border-radius: 22px;
+  font-size: 1.7rem;
+}
+
+/* ---------- Pages ---------- */
+.sc-pager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 14px;
+}
+.sc-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.sc-page-no {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.sc-page-no .btn[aria-current='page'] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+.sc-size {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+.sc-size .select {
+  width: auto;
+}
+
+/* ---------- Faces waiting for HR, folded ---------- */
+.sc-faces > summary {
+  cursor: pointer;
+}
+.sc-faces > summary > h3 {
+  display: inline;
+}
+.sc-faces[open] > summary {
+  margin-bottom: 10px;
+}
+
+/* ---------- One person ---------- */
+.sc-person {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.sc-id {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+}
+.sc-id dl {
+  flex: 1;
+  margin: 0;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.sc-id dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.88rem;
+}
+.sc-id dt {
+  color: var(--muted);
+}
+.sc-id dd {
+  margin: 0;
+  font-weight: 550;
+  text-align: right;
+}
+.sc-month {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.sc-totals {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+.sc-totals > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 4px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.sc-totals b {
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+.sc-totals span {
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-align: center;
+}
+.sc-cal {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+}
+.sc-cal-head {
+  text-align: center;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.sc-cal-day {
+  height: 36px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+.sc-cal-day:not(:disabled) {
+  cursor: pointer;
+}
+.sc-cal-day[data-tone='ok'] {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.sc-cal-day[data-tone='warn'] {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.sc-cal-day[data-tone='info'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.sc-cal-day[data-tone='none'] {
+  background: var(--unknown-soft);
+  color: var(--unknown);
+}
+.sc-cal-day[data-tone='today'] {
+  border-color: var(--line);
+}
+.sc-cal-day[data-on] {
+  border-color: currentColor;
+  font-weight: 700;
+}
+.sc-clocks {
+  margin-top: 4px;
+}
+.sc-clocks .list-item {
+  padding-inline: 4px;
+}
+.sc-clocks .list-item > span:first-child > * {
+  display: block;
+}
+.sc-record {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 14px 18px;
+}
+
+/* ---------- Phones: each person a card ---------- */
+@media (max-width: 1100px) {
+  .sc-tools {
+    grid-template-columns: 1fr 1fr;
+  }
+  .sc-tools .sc-find {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 860px) {
+  .sc-tiles {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: calc(-1 * var(--ux-x, 16px));
+    padding: 2px var(--ux-x, 16px);
+  }
+  .sc-tiles::-webkit-scrollbar {
+    display: none;
+  }
+  .sc-tile {
+    flex: 0 0 auto;
+    min-width: 112px;
+    max-width: 150px;
+  }
+  .sc-table,
+  .sc-table tbody {
+    display: block;
+  }
+  .sc-table thead {
+    display: none;
+  }
+  .sc-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px 10px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .sc-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .sc .sc-table tbody tr > td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+  .sc .sc-table tbody tr > td.sc-status {
+    display: flex;
+  }
+  .sc .sc-table tbody tr > td.sc-flags:empty {
+    display: none;
+  }
+  .sc-table td.sc-first,
+  .sc-table td.sc-co,
+  .sc-table td.sc-status,
+  .sc-table td.sc-flags {
+    grid-column: 1 / -1;
+  }
+  .sc-table td.sc-co > * {
+    display: inline;
+  }
+  .sc-table td.sc-co > * + *::before {
+    content: ' · ';
+  }
+  .sc-table td.sc-status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .sc-table td.sc-flags:empty {
+    display: none;
+  }
+  .sc-table td[data-l]::before {
+    content: attr(data-l);
+    display: block;
+    font-size: 0.72rem;
+    color: var(--muted);
+  }
+  .sc-pager {
+    justify-content: center;
+  }
+  .sc-totals {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .sc-id {
+    gap: 14px;
+  }
+  .sc-face[data-big] {
+    width: 84px;
+    height: 84px;
+  }
+}

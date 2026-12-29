@@ -102,6 +102,7 @@ import {
 import { Db, schemaState } from './db';
 import { viewAsOf } from './view-as';
 import { FaceEngine, faceEngineConfig, issueFaceChallenge, openFaceChallenge } from './face-engine';
+import { smallFaces } from './staff-faces';
 import { BadRequest as CoreBadRequest, idleMinutesFor, QMS_STANDARD_CODES, usableInKey, type GateDrillKind } from '@prima/core';
 import { shareBase, shareCsp, shareGonePage, shareReportPage, shareSecret, shareSentPage, signShare, verifyShare } from './share-links';
 import type { Response } from 'express';
@@ -7957,6 +7958,19 @@ export class AppController {
   @Get('staff-attendance')
   staffAttendanceMonth(@UserId() uid: string, @Query('month') m?: string) {
     return this.db.asUser(uid, (svc, u) => svc.staffAttendanceMonth(u, typeof m === 'string' ? m.slice(0, 7) : undefined));
+  }
+
+  /** Agentic Office (P219): one person's month on the staff clock, and small face photos for one page of the list. */
+  @Get('staff-clock-person/:userId')
+  staffClockPerson(@UserId() uid: string, @Param('userId') id: string, @Query('month') m?: string) {
+    return this.db.asUser(uid, (svc, u) => svc.staffClockPerson(u, id.slice(0, 120), typeof m === 'string' ? m.slice(0, 7) : undefined));
+  }
+
+  @Get('staff-clock-faces')
+  async staffClockFaces(@UserId() uid: string, @Query('ids') ids?: string) {
+    const want = (typeof ids === 'string' ? ids : '').split(',').filter(Boolean).slice(0, 100);
+    const got = want.length ? await this.db.asUser(uid, (svc, u) => svc.staffClockFaces(u, want)) : [];
+    return smallFaces(got);
   }
 
   @Get('staff-clock/:id')

@@ -1127,6 +1127,15 @@ export class HttpApi implements Api {
   branchVisitRecord(branchId: string, input: Parameters<Api['branchVisitRecord']>[1]) {
     return this.call('POST', `/branch-work/${encodeURIComponent(branchId)}/visit`, input);
   }
+  staffClockPerson(userId: string, month?: string) {
+    return this.call<Awaited<ReturnType<Api['staffClockPerson']>>>(
+      'GET',
+      `/staff-clock-person/${encodeURIComponent(userId)}${month ? `?month=${encodeURIComponent(month)}` : ''}`,
+    );
+  }
+  staffClockFaces(userIds: string[]) {
+    return this.call<Record<string, string>>('GET', `/staff-clock-faces?ids=${userIds.map(encodeURIComponent).join(',')}`);
+  }
   staffClockDetail(id: string) {
     return this.call<Awaited<ReturnType<Api['staffClockDetail']>>>('GET', `/staff-clock/${encodeURIComponent(id)}`);
   }

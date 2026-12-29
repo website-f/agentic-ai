@@ -21,6 +21,7 @@ import {
   type Id,
   type Range,
   type Row,
+  type StaffClockEver,
   type Store,
   type SpeakUpWall,
   type TableName,
@@ -1214,6 +1215,52 @@ export class PgStore implements Store {
       return this.officeMemo.read(sql, params, async () => (await this.client.query(sql, params)).rows.map((r) => r.data as Row<T>));
     const res = await this.client.query(sql, params);
     return res.rows.map((r) => r.data as Row<T>);
+  }
+
+  // Agentic Office (P219): the staff clock board without the face photos, under the same database walls as list().
+  async staffClocksLight(q: { from?: string; before?: string; userId?: Id }): Promise<Row<'staffClocks'>[]> {
+    const where: string[] = [];
+    const params: string[] = [];
+    if (q.userId !== undefined) {
+      params.push(JSON.stringify({ userId: q.userId }));
+      where.push(`data @> $${params.length}::jsonb`);
+    }
+    if (q.from !== undefined) {
+      params.push(q.from);
+      where.push(`data->'in'->>'receivedAt' >= $${params.length}`);
+    }
+    if (q.before !== undefined) {
+      params.push(q.before);
+      where.push(`data->'in'->>'receivedAt' < $${params.length}`);
+    }
+    const res = await this.client.query(
+      `SELECT CASE WHEN jsonb_typeof(data->'faceCheck') = 'object' THEN jsonb_set(data, '{faceCheck,image}', '""') ELSE data END AS data
+         FROM ${TABLE.staffClocks}${where.length ? ` WHERE ${where.join(' AND ')}` : ''}`,
+      params,
+    );
+    return res.rows.map((r) => r.data as Row<'staffClocks'>);
+  }
+
+  async staffClockEver(): Promise<StaffClockEver[]> {
+    const res = await this.client.query(
+      `SELECT data->>'userId' AS "userId", min(data->'in'->>'receivedAt') AS first, max(data->'in'->>'receivedAt') AS last,
+              count(DISTINCT left(data->'in'->>'receivedAt', 10))::int AS days
+         FROM ${TABLE.staffClocks} GROUP BY 1`,
+    );
+    return res.rows as StaffClockEver[];
+  }
+
+  async staffClockPhotos(userIds: Id[]): Promise<{ userId: Id; image: string }[]> {
+    if (!userIds.length) return [];
+    const res = await this.client.query(
+      `SELECT DISTINCT ON (data->>'userId') data->>'userId' AS "userId", data->'faceCheck'->>'image' AS image
+         FROM ${TABLE.staffClocks}
+        WHERE data->>'userId' = ANY($1::text[]) AND data->'faceCheck'->>'image' LIKE 'data:image/%'
+          AND NOT data->'flags' ?| array['FACE_NOT_MATCHED', 'NO_LIVENESS']
+        ORDER BY data->>'userId', data->'in'->>'receivedAt' DESC`,
+      [userIds],
+    );
+    return res.rows as { userId: Id; image: string }[];
   }
 
   async get<T extends TableName>(table: T, id: Id): Promise<Row<T> | undefined> {

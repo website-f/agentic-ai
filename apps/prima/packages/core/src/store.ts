@@ -55,6 +55,14 @@ export interface SpeakUpWall {
   nextNumber(): Promise<number>;
 }
 
+/** Agentic Office (P219): when somebody first and last clocked in, and on how many days. */
+export interface StaffClockEver {
+  userId: string;
+  first: string;
+  last: string;
+  days: number;
+}
+
 export interface Store {
   /** Whether a table is installed: a separately applied database module may not be yet. Absent = always installed. */
   hasTable?(table: TableName): Promise<boolean>;
@@ -83,6 +91,15 @@ export interface Store {
   /** Allocate and insert one ticket atomically; historical references are never renumbered. */
   createItTicket(body: Omit<ItTicket, 'id' | 'ref'>): Promise<ItTicket>;
   list<T extends TableName>(table: T, filter?: Filter<T>, range?: Range<T>): Promise<Row<T>[]>;
+  /**
+   * Agentic Office (P219): staff clocks of a time window without their photos (about 50 KB each: the board read every
+   * photo ever taken). Absent in the in-memory store, which lists them whole.
+   */
+  staffClocksLight?(q: { from?: string; before?: string; userId?: Id }): Promise<Row<'staffClocks'>[]>;
+  /** Agentic Office (P219): each person's first and last clock-in, and on how many days they clocked in. */
+  staffClockEver?(): Promise<StaffClockEver[]>;
+  /** Agentic Office (P219): each person's newest face check photo that was not flagged. */
+  staffClockPhotos?(userIds: Id[]): Promise<{ userId: Id; image: string }[]>;
   get<T extends TableName>(table: T, id: Id): Promise<Row<T> | undefined>;
   insert<T extends TableName>(table: T, row: Row<T>): Promise<void>;
   update<T extends TableName>(table: T, id: Id, patch: Partial<Row<T>>): Promise<Row<T>>;

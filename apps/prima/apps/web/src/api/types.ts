@@ -153,6 +153,8 @@ export type MyStaffClock = R<'myStaffClock'>;
 export type StaffClockBoard = R<'staffClockBoard'>;
 export type StaffAttendanceMonth = R<'staffAttendanceMonth'>;
 export type StaffClockDetail = R<'staffClockDetail'>;
+/** Agentic Office (P219). */
+export type StaffClockPerson = R<'staffClockPerson'>;
 export type MyRemote = R<'myRemote'>;
 export type RemoteBoard = R<'remoteBoard'>;
 export type MyTimeSlips = R<'myTimeSlips'>;
@@ -922,6 +924,9 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   staffAttendanceMonth(month?: string): Promise<StaffAttendanceMonth>;
   staffClockBoard(date?: string): Promise<StaffClockBoard>;
   staffClockDetail(id: string): Promise<StaffClockDetail>;
+  staffClockPerson(userId: string, month?: string): Promise<StaffClockPerson>;
+  /** Small face photos of these people, by user id. */
+  staffClockFaces(userIds: string[]): Promise<Record<string, string>>;
   /** Working from home (Fauzan, 27 Oct 2026). */
   myRemote(): Promise<MyRemote>;
   remoteApply(input: RemoteApplyInput): Promise<unknown>;

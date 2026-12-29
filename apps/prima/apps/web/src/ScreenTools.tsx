@@ -105,8 +105,16 @@ const heading = (e: Element, fallback: string) => {
   return (h?.textContent ?? '').replace(/\s+/g, ' ').trim() || fallback;
 };
 
+/**
+ * Agentic Office (P219): a screen that shows its list in pages puts all of its rows here (Download took the page on the
+ * screen), and may open one of the screen's tools by itself with an OPEN_TOOL event.
+ */
+export const pagedSheets: { current: (() => ExportSheet[]) | null } = { current: null };
+export const OPEN_TOOL = 'prima:open-tool';
+
 /** What the person sees on the open tab: each table, each list, the figure cards; plain text when there is none. */
 export function collectScreen(root: HTMLElement): ExportSheet[] {
+  if (pagedSheets.current) return pagedSheets.current().map((s) => ({ ...s, rows: s.rows.slice(0, EXPORT_RULE.maxRows) }));
   const sheets: ExportSheet[] = [];
   let rowsLeft = EXPORT_RULE.maxRows;
   const tables = [...root.querySelectorAll('table')].filter((t) => !skip(t) && shown(t));
@@ -172,6 +180,12 @@ export function ScreenTools({ screen, label, contentRef }: { screen: string; lab
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [menu]);
+  // Agentic Office (P219)
+  useEffect(() => {
+    const on = (e: Event) => setOpen({ tool: (e as CustomEvent<Tool>).detail, tab: openTabName(contentRef.current) });
+    window.addEventListener(OPEN_TOOL, on);
+    return () => window.removeEventListener(OPEN_TOOL, on);
+  }, [contentRef]);
   const tools = SCREEN_TOOLS[screen];
   // Guards and site devices keep their short phone screens; integrations have no screens.
   if (!tools || tools.none || me.user.integration || me.user.role === 'guard' || me.user.role === 'site_device') return null;

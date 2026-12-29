@@ -8614,6 +8614,18 @@
  },
  {
   "method": "GET",
+  "path": "api/staff-clock-person/:userId",
+  "name": "staffClockPerson",
+  "doc": "Agentic Office (P219): one person's month on the staff clock, and small face photos for one page of the list.",
+  "query": [
+   "month"
+  ],
+  "params": [
+   "userId"
+  ]
+ },
+ {
+  "method": "GET",
   "path": "api/staff-clock/:id",
   "name": "staffClockDetail",
   "params": [

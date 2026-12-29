@@ -440,6 +440,74 @@ async def people() -> list[StaffPerson]:
     ]
 
 
+@dataclass(frozen=True)
+class ClockAccount:
+    """P219: one Prima account and the staff clock: whether it clocks at all, and when it did."""
+
+    id: str
+    clocks: bool
+    closed: bool
+    first: datetime | None = None
+    last: datetime | None = None
+    days: int = 0
+
+
+@dataclass(frozen=True)
+class NoAccount:
+    """P219: an active office staff record in Prima that no account points at."""
+
+    id: str
+    name: str
+    title: str | None
+    company: str
+
+
+@dataclass(frozen=True)
+class ClockStatus:
+    accounts: tuple[ClockAccount, ...]
+    no_account: tuple[NoAccount, ...]
+
+
+def _clock_time(v: object) -> datetime | None:
+    try:
+        at = datetime.fromisoformat(v) if isinstance(v, str) else None
+    except ValueError:
+        return None
+    return at if at is not None and at.tzinfo is not None else None
+
+
+async def clock_status() -> ClockStatus:
+    """Who can clock in and who did (the office's own signed call)."""
+    ans = await _send("GET", "/api/office/clock-status", "", "system", b"", "")
+    data = ans.json() if ans.status == 200 else None
+    if not isinstance(data, dict):
+        raise PrimaError(503, Msg("Prima is not answering right now. Try again in a minute."))
+    return ClockStatus(
+        accounts=tuple(
+            ClockAccount(
+                id=str(r["id"])[:120],
+                clocks=bool(r.get("clocks")),
+                closed=bool(r.get("closed")),
+                first=_clock_time(r.get("first")),
+                last=_clock_time(r.get("last")),
+                days=int(r.get("days") or 0),
+            )
+            for r in (data.get("accounts") or [])
+            if isinstance(r, dict) and r.get("id")
+        ),
+        no_account=tuple(
+            NoAccount(
+                id=str(r["id"])[:120],
+                name=" ".join(str(r.get("name") or "").split())[:120],
+                title=(str(r["title"])[:120] if r.get("title") else None),
+                company=str(r.get("company") or "")[:200],
+            )
+            for r in (data.get("noAccount") or [])
+            if isinstance(r, dict) and r.get("id")
+        ),
+    )
+
+
 async def companies() -> list[Company]:
     """Prima's companies, id and name only (the office's own signed call), for the owner to say
     which Prima company each office branch is."""

@@ -5,7 +5,8 @@
  * drawn over it. The real <select> stays in the page (hidden from the eye, still in the form) and keeps the value:
  * picking an option sets it and sends the same change event a person's pick would, so every screen works unchanged.
  *
- * - Not touched: <select multiple>, list boxes (size > 1), and anything inside [data-native-select].
+ * - Not touched: <select multiple>, list boxes (size > 1), anything inside [data-native-select], and the hidden one behind
+ *   the hub's own picker (.ksel-native, P219: its filters showed twice).
  * - Search shows when there are more than SEARCH_FROM options; words match anywhere, accents and case ignored.
  * - Keys: Up/Down/Home/End move, Enter picks, Escape closes, typing a letter on the closed picker opens the search.
  * - Phones (narrow screens): the list opens as a sheet from the bottom.
@@ -439,7 +440,7 @@ function highlight(text: string, words: string[]): DocumentFragment {
 }
 
 function wanted(s: HTMLSelectElement): boolean {
-  return !s.multiple && s.size <= 1 && !s.closest('[data-native-select]') && !s.hasAttribute(MARK);
+  return !s.multiple && s.size <= 1 && !s.closest('[data-native-select], .ksel-native') && !s.hasAttribute(MARK);
 }
 
 let scanQueued = false;

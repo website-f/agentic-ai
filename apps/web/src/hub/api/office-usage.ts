@@ -14,6 +14,20 @@ export type TwoFactorState = 'on' | 'required_not_set' | 'off';
 /** P158: a public mailbox (outlook.com, gmail.com ...: the office's PERSONAL_DOMAINS) or the company's own. */
 export type EmailKind = 'personal' | 'company';
 
+/** P219: one member and the staff clock (kept by Prima) and their log-in (kept here). */
+export interface MemberStatusRow {
+  user_id: string;
+  clock: 'clocks' | 'ready' | 'never_signed_in' | 'off' | 'not_needed' | 'closed' | 'unknown';
+  clock_text: string;
+  first_clock_at: string | null;
+  last_clock_at: string | null;
+  days_clocked: number;
+  clocked_today: boolean;
+  login: 'signed_in' | 'never' | 'off';
+  last_login_at: string | null;
+  last_used_at: string | null;
+}
+
 export interface UsageRow {
   user_id: string;
   name: string;
@@ -258,30 +272,39 @@ export const usage = {
     if (report.columns?.length) extra.columns = report.columns.join(',');
     if (report.preset) extra.preset = report.preset;
     if (report.title?.trim()) extra.title = report.title.trim();
-    let res: Response;
-    try {
-      res = await fetch(`/api/members/usage/report.${kind}?${query({ ...f, ...extra })}`, {
-        credentials: 'same-origin',
-        headers: { 'x-lang': savedLang() === 'en' ? 'en' : 'ms' },
-      });
-    } catch {
-      throw new OfficeError('Could not reach the office. Check your connection and try again.', 0, 'network');
-    }
-    if (!res.ok) {
-      const data = (await res.json().catch(() => null)) as { message?: unknown; code?: unknown } | null;
-      const message = typeof data?.message === 'string' && data.message ? data.message : `The office refused (${res.status}).`;
-      throw new OfficeError(message, res.status, typeof data?.code === 'string' ? data.code : '');
-    }
-    const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? `sign-in-and-usage.${kind}`;
-    const url = URL.createObjectURL(await res.blob());
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    const rows = Number(res.headers.get('x-report-rows'));
-    return res.headers.has('x-report-rows') && Number.isFinite(rows) ? rows : null;
+    return save(`/api/members/usage/report.${kind}?${query({ ...f, ...extra })}`, `sign-in-and-usage.${kind}`);
   },
+  /** P219: can each member clock in, have they logged in (for the Members list). */
+  status: () => officeFetch<{ items: MemberStatusRow[]; prima: boolean }>('GET', '/api/members/status'),
+  /** P219: the two Excel files HR asked for: who can clock in, and who has logged in. */
+  statusFile: (which: 'clock-in' | 'log-in') => save(`/api/members/status/${which}.xlsx`, `${which}-status.xlsx`),
 };
+
+/** A file of the office, saved by the browser under the office's own name; the number of people in it when it says so. */
+async function save(url: string, fallback: string): Promise<number | null> {
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      credentials: 'same-origin',
+      headers: { 'x-lang': savedLang() === 'en' ? 'en' : 'ms' },
+    });
+  } catch {
+    throw new OfficeError('Could not reach the office. Check your connection and try again.', 0, 'network');
+  }
+  if (!res.ok) {
+    const data = (await res.json().catch(() => null)) as { message?: unknown; code?: unknown } | null;
+    const message = typeof data?.message === 'string' && data.message ? data.message : `The office refused (${res.status}).`;
+    throw new OfficeError(message, res.status, typeof data?.code === 'string' ? data.code : '');
+  }
+  const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? fallback;
+  const file = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = file;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(file), 10_000);
+  const rows = Number(res.headers.get('x-report-rows'));
+  return res.headers.has('x-report-rows') && Number.isFinite(rows) ? rows : null;
+}

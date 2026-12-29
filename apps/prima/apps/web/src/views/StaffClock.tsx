@@ -5,7 +5,7 @@ import { fromMs, type StaffClockFlag } from '@prima/core';
 import { api, type MyStaffClock, type StaffAttendanceMonth, type StaffClockBoard } from '../api';
 import { STAFF_DAY_CODE, staffMonthCsv, type StaffMonthDay } from '@prima/core';
 import { takeScreenTab } from '../screenTarget';
-import { Chip, Drawer, ErrorNotice, Kpi, Loading, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
+import { Chip, ErrorNotice, Loading, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
 import { gps, type Fix } from './Camera';
 import { MyRemoteSection, RemoteBoardView } from './Remote';
 import { FaceCapture, FaceChallengeCapture } from './FaceCheck';
@@ -17,7 +17,8 @@ import { HrGuide } from './HrGuide';
 import { useApp } from '../App';
 import { MyTimeSlipSection, TimeSlipBoardView } from './TimeSlip';
 import { MyOvertimeSection } from './Overtime';
-import { Kpis } from '../kpis';
+import { pagedSheets } from '../ScreenTools';
+import { Pager, PersonDrawer, PickOne, SearchBox, StaffClockDay, kinds, matches, usePages } from './StaffClockList'; // Agentic Office (P219)
 
 const FLAG_LABEL: Record<StaffClockFlag, string> = {
   NO_GPS: 'No location',
@@ -282,11 +283,9 @@ type Row = StaffClockBoard['rows'][number];
 export function StaffClockBoardView() {
   const [day, setDay] = useState<string>('');
   const { data, error } = useLoad(() => api.staffClockBoard(day || undefined), [day]);
-  const [open, setOpen] = useState<string | null>(null);
   const [tab, setTab] = useState<'clock' | 'month' | 'home' | 'slips'>(
     () => takeScreenTab<'clock' | 'month' | 'home' | 'slips'>('staffclock') ?? 'clock',
   );
-  const [filter, setFilter] = useState<'all' | 'in' | 'problem' | 'not_in'>('all');
   if (error)
     return (
       <div className="page">
@@ -307,9 +306,6 @@ export function StaffClockBoardView() {
     r.location === 'away' ||
     (r.status === 'in' && r.door.left) ||
     (r.clock?.flags ?? []).some((f) => f !== 'PHOTO_ONLY');
-  const rows = data.rows.filter(
-    (r) => filter === 'all' || (filter === 'in' ? r.status === 'in' : filter === 'not_in' ? r.status === 'not_in' : problem(r)),
-  );
   return (
     <div className="page">
       <div className="page-head">
@@ -351,132 +347,23 @@ export function StaffClockBoardView() {
         <RemoteBoardView />
       ) : (
         <>
-          <div className="row" style={{ gap: 8, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
-            <label className="small">
-              Day{' '}
-              <input type="date" value={day || data.date} max={fromMs(Date.now()).slice(0, 10)} onChange={(e) => setDay(e.target.value)} />
-            </label>
-            {day && (
-              <button className="btn-link" onClick={() => setDay('')}>
-                Back to today
-              </button>
-            )}
-          </div>
-          <Kpis>
-            <Kpi label={day ? 'Clocked in at day end' : 'Clocked in now'} value={data.rows.filter((r) => r.status === 'in').length} />
-            <Kpi
-              label="Location unknown"
-              value={data.rows.filter((r) => r.location === 'unknown').length}
-              tone={data.rows.some((r) => r.location === 'unknown') ? 'unknown' : 'ok'}
-            />
-            <Kpi
-              label="Away from base"
-              value={data.rows.filter((r) => r.location === 'away').length}
-              tone={data.rows.some((r) => r.location === 'away') ? 'warn' : 'ok'}
-            />
-            <Kpi label="Not clocked in today" value={data.rows.filter((r) => r.status === 'not_in').length} />
-            <Kpi label="Late in" value={data.late} tone={data.late ? 'warn' : 'ok'} />
-            <Kpi label="Break over 1 hour" value={data.longBreak} tone={data.longBreak ? 'warn' : 'ok'} />
-            <Kpi label="Left the office, still signed in" value={data.leftStillSignedIn} tone={data.leftStillSignedIn ? 'warn' : 'ok'} />
-          </Kpis>
-          {!data.doorFeed && (
-            <p className="notice" data-tone="unknown">
-              No office door readings for this day: the door check is unknown, not passed.
-            </p>
-          )}
-          <div className="seg" style={{ marginBottom: 8, flexWrap: 'wrap' }}>
-            {(
-              [
-                ['all', 'All'],
-                ['in', 'Clocked in'],
-                ['problem', 'Needs a look'],
-                ['not_in', 'Not clocked in'],
-              ] as const
-            ).map(([k, l]) => (
-              <button key={k} aria-pressed={filter === k} onClick={() => setFilter(k)}>
-                {l}
-              </button>
-            ))}
-          </div>
-          <section className="panel">
-            <div className="list">
-              {rows.length === 0 && <div className="empty">Nobody here.</div>}
-              {rows.map((r) => (
-                <button
-                  key={r.userId}
-                  className="list-item list-button"
-                  style={{ alignItems: 'flex-start' }}
-                  disabled={!r.clock}
-                  onClick={() => r.clock && setOpen(r.clock.id)}
-                >
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 600 }}>{r.name}</div>
-                    <div className="muted small">{r.title.includes(r.company.split(' ')[0]) ? r.title : `${r.title} · ${r.company}`}</div>
-                    <div className="muted small">
-                      {r.clock
-                        ? `In ${time(r.clock.in.receivedAt)}${r.clock.out ? `, out ${time(r.clock.out.receivedAt)}` : ''}`
-                        : 'Not clocked in today'}
-                      {r.last
-                        ? ` · last reading ${time(r.last.at)}${r.last.distanceM !== null ? `, ${fmtDistance(r.last.distanceM)} from base` : ''}`
-                        : ''}
-                    </div>
-                    {r.hours && (
-                      <div className="muted small">
-                        First in {time(r.hours.firstIn)}
-                        {r.hours.lastOut && r.status === 'out' ? `, last out ${time(r.hours.lastOut)}` : ''} · worked{' '}
-                        {dur(r.hours.workedMin)} · break {dur(r.hours.breakMin)}
-                      </div>
-                    )}
-                    {r.hours && (r.hours.late || (r.hours.early && r.status === 'out') || r.hours.longBreak) && (
-                      <div className="row" style={{ gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
-                        {r.hours.late && <Chip tone="warn">Late {dur(r.hours.lateMin)}</Chip>}
-                        {r.hours.early && r.status === 'out' && <Chip tone="warn">Left before {hm(r.hours.end)}</Chip>}
-                        {r.hours.longBreak && <Chip tone="warn">Break over 1 hour</Chip>}
-                      </div>
-                    )}
-                    {(r.door.firstIn || r.door.lastOut) && (
-                      <div className="muted small">
-                        Door: {r.door.firstIn ? `in ${time(r.door.firstIn)}` : 'no entry'}
-                        {r.door.lastOut ? `, left ${time(r.door.lastOut)}` : ''}
-                      </div>
-                    )}
-                    {r.status === 'in' && r.door.left && (
-                      <div className="row" style={{ gap: 4, marginTop: 4 }}>
-                        <Chip tone="warn">Left the office, still signed in</Chip>
-                      </div>
-                    )}
-                    {r.clock && r.clock.flags.some((f) => f !== 'PHOTO_ONLY') && (
-                      <div className="row" style={{ gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
-                        {r.clock.flags
-                          .filter((f) => f !== 'PHOTO_ONLY')
-                          .map((f) => (
-                            <Chip key={f} tone={FLAG_TONE[f] ?? 'crit'}>
-                              {FLAG_LABEL[f]}
-                            </Chip>
-                          ))}
-                      </div>
-                    )}
-                  </div>
-                  <div style={{ flexShrink: 0 }}>
-                    {r.status === 'in' ? (
-                      <Chip tone={LOCATION[r.location].tone}>{LOCATION[r.location].label}</Chip>
-                    ) : r.status === 'out' ? (
-                      <Chip tone="neutral">Clocked out</Chip>
-                    ) : (
-                      <Chip tone="neutral">Not in</Chip>
-                    )}
-                  </div>
-                </button>
-              ))}
-            </div>
-          </section>
+          {/* Agentic Office (P219): search, faces, details and pages (views/StaffClockList.tsx); upstream's rules above. */}
+          <StaffClockDay
+            data={data}
+            day={day}
+            setDay={setDay}
+            problem={problem}
+            flagLabel={FLAG_LABEL}
+            flagTone={FLAG_TONE}
+            location={LOCATION}
+            ClockRecord={ClockRecord}
+          />
           <Help className="muted small">
             Location and face are personal data, and face is biometric data under the PDPA. Each person signs the PDPA consent first; the
             PDPA officer collects it.
           </Help>
         </>
       )}
-      {open && <ClockDetail id={open} onClose={() => setOpen(null)} />}
     </div>
   );
 }
@@ -528,10 +415,52 @@ function StaffMonthView() {
   })();
   const [month, setMonth] = useState(Number(today.slice(8, 10)) <= 7 ? lastMonth : thisMonth);
   const [onlyNoRecord, setOnlyNoRecord] = useState(false);
+  // Agentic Office (P219): search, company, pages, and a person's own panel.
+  const [q, setQ] = useState('');
+  const [company, setCompany] = useState('');
+  const [person, setPerson] = useState<{ userId: string; name: string } | null>(null);
   const { data, error } = useLoad<StaffAttendanceMonth>(() => api.staffAttendanceMonth(month), [month]);
+  const rows = (data?.rows ?? []).filter(
+    (r) =>
+      (!onlyNoRecord || r.totals.noRecordDays > 0) &&
+      (!company || r.company === company) &&
+      (!q.trim() || matches(q, r.name, r.title, r.company)),
+  );
+  const pages = usePages(rows, [month, onlyNoRecord, q, company].join('|'));
+  useEffect(() => {
+    if (!data) return;
+    const sheet = () => [
+      {
+        name: `Attendance ${data.month}`,
+        header: [
+          'Name',
+          'Job title',
+          'Company',
+          ...data.dates.map((d) => d.slice(8)),
+          'Clocked',
+          'Late',
+          'Early',
+          'Leave',
+          'No record',
+          'Hours',
+        ],
+        rows: rows.map((r) => [
+          r.name,
+          r.title ?? '',
+          r.company,
+          ...r.days.map((d) => dayCell(d).text),
+          ...[r.totals.clockedDays, r.totals.late, r.totals.early, r.totals.leaveDays, r.totals.noRecordDays].map(String),
+          String(Math.round((r.totals.workedMin / 60) * 10) / 10),
+        ]),
+      },
+    ];
+    pagedSheets.current = sheet;
+    return () => {
+      if (pagedSheets.current === sheet) pagedSheets.current = null;
+    };
+  });
   if (error) return <ErrorNotice error={error} />;
   if (!data) return <Loading what="staff attendance" />;
-  const rows = onlyNoRecord ? data.rows.filter((r) => r.totals.noRecordDays > 0) : data.rows;
   const download = () => {
     const url = URL.createObjectURL(new Blob([staffMonthCsv(data.month, data.rows)], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
@@ -541,7 +470,11 @@ function StaffMonthView() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   return (
-    <section className="panel" data-anchor="staff-month">
+    <section className="panel sc" data-anchor="staff-month">
+      <div className="sc-tools" data-no-export="">
+        <SearchBox value={q} onChange={setQ} />
+        <PickOne label="Company" all="All companies" value={company} of={kinds(data.rows, 'company')} onChange={setCompany} />
+      </div>
       <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
         <label className="small">
           Month <input type="month" value={month} max={thisMonth} onChange={(e) => e.target.value && setMonth(e.target.value)} />
@@ -565,7 +498,7 @@ function StaffMonthView() {
       )}
       {data.viewOnly && <p className="notice">You see your IT team's attendance, view only.</p>}
       <div style={{ overflowX: 'auto' }} data-wide-table>
-        <table className="table small" style={{ minWidth: 640 }}>
+        <table className="table small" style={{ minWidth: 640 }} data-keep="all">
           <thead>
             <tr>
               <th style={{ position: 'sticky', left: 0, background: 'var(--surface, #fff)' }}>Name</th>
@@ -590,10 +523,12 @@ function StaffMonthView() {
                 </td>
               </tr>
             )}
-            {rows.map((r) => (
+            {pages.shown.map((r) => (
               <tr key={r.userId}>
                 <td style={{ position: 'sticky', left: 0, background: 'var(--surface, #fff)', whiteSpace: 'nowrap' }}>
-                  <div style={{ fontWeight: 600 }}>{r.name}</div>
+                  <button type="button" className="sc-name" data-no-translate onClick={() => setPerson({ userId: r.userId, name: r.name })}>
+                    {r.name}
+                  </button>
                   <div className="muted">{r.company}</div>
                 </td>
                 {r.days.map((d) => {
@@ -615,6 +550,17 @@ function StaffMonthView() {
           </tbody>
         </table>
       </div>
+      <Pager p={pages} />
+      {person && (
+        <PersonDrawer
+          {...person}
+          month={data.month}
+          clockId={null}
+          flagLabel={FLAG_LABEL}
+          ClockRecord={ClockRecord}
+          onClose={() => setPerson(null)}
+        />
+      )}
     </section>
   );
 }
@@ -623,14 +569,11 @@ function fmtDistance(m: number) {
   return m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${m} m`;
 }
 
-function ClockDetail({ id, onClose }: { id: string; onClose: () => void }) {
+/** Agentic Office (P219): shown inside the person's panel (StaffClockList.tsx), not in a drawer of its own. */
+function ClockRecord({ id }: { id: string }) {
   const { data, error } = useLoad(() => api.staffClockDetail(id), [id]);
   return (
-    <Drawer
-      title={data ? data.clock.userName : 'Clock record'}
-      sub={data ? `${dateTimeLabel(data.clock.in.receivedAt)}` : undefined}
-      onClose={onClose}
-    >
+    <>
       {error && <ErrorNotice error={error} />}
       {!data && !error && <Loading what="clock record" />}
       {data && (
@@ -719,7 +662,7 @@ function ClockDetail({ id, onClose }: { id: string; onClose: () => void }) {
           </section>
         </>
       )}
-    </Drawer>
+    </>
   );
 }
 
@@ -823,8 +766,11 @@ function FaceReviewsPanel() {
   const [removing, setRemoving] = useState<string | null>(null);
   if (!reviews || !list.data || (list.data.pending.length === 0 && list.data.approved.length === 0)) return null;
   return (
-    <section className="panel">
-      <h3>Faces for clock-in: {list.data.pending.length} waiting for HR</h3>
+    // Agentic Office (P219): folded, so the list of people opens first; the title says how many wait.
+    <details className="panel sc-faces">
+      <summary>
+        <h3>Faces for clock-in: {list.data.pending.length} waiting for HR</h3>
+      </summary>
       <Help className="muted small">
         Check the photo is the staff member before approving. The phone does the matching, so spot-check clock-in photos too.
       </Help>
@@ -930,7 +876,7 @@ function FaceReviewsPanel() {
         </details>
       )}
       <ErrorNotice error={act.error} />
-    </section>
+    </details>
   );
 }
 
